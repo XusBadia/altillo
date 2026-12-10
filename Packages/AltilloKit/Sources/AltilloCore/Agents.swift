@@ -43,9 +43,17 @@ public enum AgentPhase: String, Codable, Sendable, CaseIterable {
     public var isActive: Bool { self == .working || needsUser }
 }
 
-/// Where the session lives, so "Go to terminal" can bring it forward.
+/// Where the session lives, so Altillo knows whether it runs in a terminal or a desktop app and can bring it forward.
 public struct AgentHost: Hashable, Codable, Sendable {
-    /// The app hosting the terminal (Terminal, iTerm2, Ghostty, VS Code, Cursor…).
+    /// Whether the session is running in a terminal emulator, a desktop/editor app (T3 Code, Cursor, VS Code,
+    /// Claude Desktop, Codex Desktop…), or an unknown host.
+    public enum Kind: String, Codable, Sendable, Hashable {
+        case terminal
+        case app
+        case unknown
+    }
+
+    /// The app hosting the session (T3 Code, Cursor, VS Code, Terminal, iTerm2, Ghostty…).
     public var appBundleID: String?
     public var appName: String?
     /// `TERM_PROGRAM`, iTerm2's `ITERM_SESSION_ID`, the tty… whatever identifies the tab.
@@ -54,16 +62,33 @@ public struct AgentHost: Hashable, Codable, Sendable {
     public var tty: String?
     /// The agent's own process, when known.
     public var pid: Int32?
+    public var kind: Kind
 
     public init(appBundleID: String? = nil, appName: String? = nil, terminalProgram: String? = nil,
-                terminalSessionID: String? = nil, tty: String? = nil, pid: Int32? = nil) {
+                terminalSessionID: String? = nil, tty: String? = nil, pid: Int32? = nil,
+                kind: Kind = .unknown) {
         self.appBundleID = appBundleID
         self.appName = appName
         self.terminalProgram = terminalProgram
         self.terminalSessionID = terminalSessionID
         self.tty = tty
         self.pid = pid
+        self.kind = kind
     }
+
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        appBundleID = try c.decodeIfPresent(String.self, forKey: .appBundleID)
+        appName = try c.decodeIfPresent(String.self, forKey: .appName)
+        terminalProgram = try c.decodeIfPresent(String.self, forKey: .terminalProgram)
+        terminalSessionID = try c.decodeIfPresent(String.self, forKey: .terminalSessionID)
+        tty = try c.decodeIfPresent(String.self, forKey: .tty)
+        pid = try c.decodeIfPresent(Int32.self, forKey: .pid)
+        kind = try c.decodeIfPresent(Kind.self, forKey: .kind) ?? .unknown
+    }
+
+    /// Whether Altillo has enough host info to try focusing the hosting app.
+    public var canFocus: Bool { appBundleID != nil || pid != nil }
 }
 
 /// A permission an agent is waiting for.

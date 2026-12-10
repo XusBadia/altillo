@@ -184,11 +184,17 @@ struct UsageAccountTokenClient: Sendable {
 
 @MainActor protocol UsageAccountAuthorizing: AnyObject {
     func authorize(_ provider: UsageProviderID) async throws -> UsageAccountRecord
+    func authorize(_ provider: UsageProviderID, onPrompt: @escaping @Sendable (UsageAccountPrompt) -> Void,
+                   pastedCode: AsyncStream<String>) async throws -> UsageAccountRecord
     func cancel()
     func completeConnection(success: Bool)
 }
 
 extension UsageAccountAuthorizing {
+    func authorize(_ provider: UsageProviderID, onPrompt: @escaping @Sendable (UsageAccountPrompt) -> Void,
+                   pastedCode: AsyncStream<String>) async throws -> UsageAccountRecord {
+        try await authorize(provider)
+    }
     func completeConnection(success: Bool) {}
 }
 
@@ -197,11 +203,25 @@ extension UsageAccountAuthorizing {
     private var handler: OIDRedirectHTTPHandler?
     private var authorization: (any OIDExternalUserAgentSession)?
     private var cancelPending: ((UsageAccountFailure) -> Void)?
+    private var activeTask: Task<Void, Never>?
     private var timeoutTask: Task<Void, Never>?
     private var returnPage: UsageAccountReturnServer?
     init(transport: any HTTPTransport = UsageAccountHTTPTransport()) { self.transport = transport }
 
     func authorize(_ provider: UsageProviderID) async throws -> UsageAccountRecord {
+        let (stream, continuation) = AsyncStream.makeStream(of: String.self)
+        continuation.finish()
+        return try await authorize(provider, onPrompt: { _ in }, pastedCode: stream)
+    }
+
+    func authorize(_ provider: UsageProviderID, onPrompt: @escaping @Sendable (UsageAccountPrompt) -> Void,
+                   pastedCode: AsyncStream<String>) async throws -> UsageAccountRecord {
+        if provider == .gemini {
+            return try await authorizeAntigravity(onPrompt: onPrompt, pastedCode: pastedCode)
+        }
+        if provider == .muse {
+            return try await authorizeMuse(onPrompt: onPrompt)
+        }
         guard [.claude, .codex].contains(provider) else { throw UsageAccountFailure.unsupported }
         guard authorization == nil else { throw UsageAccountFailure.operationInProgress }
         let config = UsageAccountOAuthConfiguration(provider: provider)
@@ -253,6 +273,163 @@ extension UsageAccountAuthorizing {
                                                                               state: state, redirect: redirect,
                                                                               verifier: verifier, now: .now)
     }
+
+    /// Antigravity sign-in through the official `agy` CLI in a private Altillo profile (openusage v0.8.2-beta.4).
+    private func authorizeAntigravity(
+        onPrompt: @escaping @Sendable (UsageAccountPrompt) -> Void,
+        pastedCode: AsyncStream<String>
+    ) async throws -> UsageAccountRecord {
+        let cli = AntigravityCLI()
+        guard cli.executable != nil else { throw UsageAccountFailure.cliNotInstalled }
+        let profile = UUID()
+        do {
+            try cli.create(profile: profile)
+            try cli.markPending(profile)
+        } catch {
+            throw UsageAccountFailure.storage
+        }
+        let browserPref = UserDefaults.standard.string(forKey: "usageSignInBrowser") ?? "system"
+        do {
+            let email = try await cli.signIn(
+                profile: profile,
+                onAuthorizationURL: { url in
+                    onPrompt(.pastedCode(url: url))
+                    Task { @MainActor in
+                        Self.openSignInURL(url, browser: browserPref)
+                    }
+                },
+                pastedCode: pastedCode
+            )
+            try Task.checkCancellation()
+            return UsageAccountRecord(
+                provider: .gemini,
+                label: email ?? "Antigravity",
+                remoteID: profile.uuidString,
+                accessToken: "",
+                refreshToken: "",
+                expiresAt: .distantFuture
+            )
+        } catch {
+            try? cli.remove(profile: profile)
+            if error is CancellationError { throw error }
+            switch error as? AntigravityCLIError {
+            case .notInstalled: throw UsageAccountFailure.cliNotInstalled
+            case .cancelled: throw UsageAccountFailure.cancelled
+            case .invalidCode: throw UsageAccountFailure.invalidCode
+            case .timedOut: throw UsageAccountFailure.timedOut
+            case .invalidResponse: throw UsageAccountFailure.invalidResponse
+            case .signInExpired: throw UsageAccountFailure.sessionExpired
+            default: throw UsageAccountFailure.unavailable
+            }
+        }
+    }
+
+    /// Muse Code sign-in via Meta's OIDC device authorization flow (openusage v0.8.2-beta.4).
+    private func authorizeMuse(
+        onPrompt: @escaping @Sendable (UsageAccountPrompt) -> Void
+    ) async throws -> UsageAccountRecord {
+        let clientID = "1031625952748946"
+        let startURL = URL(string: "https://auth.meta.com/oidc/device/authorization/")!
+        let tokenURL = URL(string: "https://auth.meta.com/oidc/device/token/")!
+
+        var startReq = URLRequest(url: startURL, timeoutInterval: 20)
+        startReq.httpMethod = "POST"
+        startReq.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
+        startReq.setValue("application/json", forHTTPHeaderField: "Accept")
+        startReq.setValue("Altillo", forHTTPHeaderField: "User-Agent")
+        startReq.httpBody = UsageAccountTokenClient.form(["client_id": clientID])
+
+        let (startData, startResp) = try await transport.send(startReq)
+        guard (200..<300).contains(startResp.statusCode),
+              let device = (try? JSONSerialization.jsonObject(with: startData)) as? [String: Any],
+              let deviceCode = device["device_code"] as? String, !deviceCode.isEmpty,
+              let userCode = device["user_code"] as? String, !userCode.isEmpty,
+              let expiresIn = (device["expires_in"] as? NSNumber)?.doubleValue, expiresIn > 0 else {
+            throw UsageAccountFailure.invalidResponse
+        }
+        let rawURL = (device["verification_uri_complete"] as? String) ?? (device["verification_uri"] as? String)
+        guard let rawURL, let verificationURL = URL(string: rawURL, relativeTo: startURL)?.absoluteURL,
+              verificationURL.scheme == "https", verificationURL.host?.isEmpty == false else {
+            throw UsageAccountFailure.invalidResponse
+        }
+        let browserPref = UserDefaults.standard.string(forKey: "usageSignInBrowser") ?? "system"
+        onPrompt(.deviceCode(code: userCode, url: verificationURL))
+        Self.openSignInURL(verificationURL, browser: browserPref)
+
+        var pollInterval = max(2, (device["interval"] as? NSNumber)?.doubleValue ?? 5)
+        let deadline = Date().addingTimeInterval(min(expiresIn, 30 * 60))
+        var cancelled = false
+        cancelPending = { _ in cancelled = true }
+        defer { cancelPending = nil }
+
+        var accessToken: String?
+        while Date() < deadline {
+            try Task.checkCancellation()
+            if cancelled { throw UsageAccountFailure.cancelled }
+            try await Task.sleep(for: .seconds(pollInterval))
+            try Task.checkCancellation()
+            if cancelled { throw UsageAccountFailure.cancelled }
+
+            var pollReq = URLRequest(url: tokenURL, timeoutInterval: 20)
+            pollReq.httpMethod = "POST"
+            pollReq.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
+            pollReq.setValue("application/json", forHTTPHeaderField: "Accept")
+            pollReq.setValue("Altillo", forHTTPHeaderField: "User-Agent")
+            pollReq.httpBody = UsageAccountTokenClient.form([
+                "client_id": clientID,
+                "device_code": deviceCode,
+                "grant_type": "urn:ietf:params:oauth:grant-type:device_code",
+            ])
+            let (data, response) = try await transport.send(pollReq)
+            let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+            if (200..<300).contains(response.statusCode),
+               let token = object?["access_token"] as? String, !token.isEmpty {
+                accessToken = token
+                break
+            }
+            switch object?["error"] as? String {
+            case "authorization_pending": continue
+            case "slow_down": pollInterval += 5; continue
+            case "expired_token": throw UsageAccountFailure.timedOut
+            case "access_denied": throw UsageAccountFailure.cancelled
+            default: throw UsageAccountFailure.unavailable
+            }
+        }
+        guard let accessToken else { throw UsageAccountFailure.timedOut }
+
+        var keyReq = URLRequest(url: MuseCollector.keyURL, timeoutInterval: 20)
+        keyReq.httpMethod = "POST"
+        keyReq.setValue("Bearer \(accessToken)", forHTTPHeaderField: "Authorization")
+        keyReq.setValue("application/json", forHTTPHeaderField: "Accept")
+        keyReq.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        keyReq.setValue(MuseCollector.apiVersion, forHTTPHeaderField: "x-api-version")
+        keyReq.setValue("Altillo", forHTTPHeaderField: "User-Agent")
+        keyReq.httpBody = Data(#"{"onboard":false}"#.utf8)
+        let (keyData, keyResp) = try await transport.send(keyReq)
+        guard (200..<300).contains(keyResp.statusCode),
+              let account = MuseAccountPayload.decode(keyData) else {
+            throw UsageAccountFailure.invalidResponse
+        }
+        let email = account.email?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let label = (email?.isEmpty == false ? email : nil) ?? "Muse Code"
+        return UsageAccountRecord(
+            provider: .muse,
+            label: label,
+            remoteID: "muse:\(label)",
+            accessToken: accessToken,
+            refreshToken: "",
+            expiresAt: .distantFuture
+        )
+    }
+
+    static func openSignInURL(_ url: URL, browser: String) {
+        if browser == "chrome",
+           let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.google.Chrome") {
+            NSWorkspace.shared.open([url], withApplicationAt: app, configuration: NSWorkspace.OpenConfiguration())
+        } else {
+            NSWorkspace.shared.open(url)
+        }
+    }
     static func validatedCallback(code: String?, state: String?, expectedState: String?) throws -> String {
         guard let code, !code.isEmpty, code.utf8.count <= 64 * 1024,
               let expectedState, !expectedState.isEmpty, state == expectedState else {
@@ -267,6 +444,8 @@ extension UsageAccountAuthorizing {
 
     private func finish(_ reason: UsageAccountFailure) {
         returnPage?.complete(success: false)
+        activeTask?.cancel()
+        activeTask = nil
         timeoutTask?.cancel()
         timeoutTask = nil
         cancelPending?(reason)

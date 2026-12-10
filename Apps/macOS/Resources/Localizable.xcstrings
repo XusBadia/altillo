@@ -28537,6 +28537,314 @@
           }
         }
       }
+    },
+    "Answer in %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Answer in %@" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Responde en %@" } }
+      }
+    },
+    "Answer in the terminal" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Answer in the terminal" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Responde en la terminal" } }
+      }
+    },
+    "Answer in the app" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Answer in the app" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Responde en la app" } }
+      }
+    },
+    "It's asking in %@ now" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "It's asking in %@ now" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Ahora pregunta en %@" } }
+      }
+    },
+    "It's asking in the app now" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "It's asking in the app now" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Ahora pregunta en la app" } }
+      }
+    },
+    "Altillo's reply window expired. Answer in %@." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Altillo's reply window expired. Answer in %@." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "La ventana de respuesta de Altillo caducó. Responde en %@." } }
+      }
+    },
+    "Altillo's reply window expired. Answer in the app." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Altillo's reply window expired. Answer in the app." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "La ventana de respuesta de Altillo caducó. Responde en la app." } }
+      }
+    },
+    "It stopped waiting. Answer in %@." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "It stopped waiting. Answer in %@." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Dejó de esperar. Responde en %@." } }
+      }
+    },
+    "It stopped waiting. Answer in the app." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "It stopped waiting. Answer in the app." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Dejó de esperar. Responde en la app." } }
+      }
+    },
+    "Open %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Open %@" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Abrir %@" } }
+      }
+    },
+    "Open app" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Open app" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Abrir app" } }
+      }
+    },
+    "Open the app" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Open the app" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Abrir la app" } }
+      }
+    },
+    "Open %@ (⌘T)" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Open %@ (⌘T)" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Abrir %@ (⌘T)" } }
+      }
+    },
+    "Open the app (⌘T)" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Open the app (⌘T)" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Abrir la app (⌘T)" } }
+      }
+    },
+    "App" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "App" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "App" } }
+      }
+    },
+    "After this, it asks in %@ instead" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "After this, it asks in %@ instead" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Después de esto, preguntará en %@" } }
+      }
+    },
+    "After this, it asks in the app instead" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "After this, it asks in the app instead" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Después de esto, preguntará en la app" } }
+      }
+    },
+    "After this, it stops and you answer in %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "After this, it stops and you answer in %@" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Después de esto, se detendrá y responderás en %@" } }
+      }
+    },
+    "After this, it stops and you answer in the app" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "After this, it stops and you answer in the app" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Después de esto, se detendrá y responderás en la app" } }
+      }
+    },
+    "Altillo never approves anything on its own. If Altillo is closed or you don't answer in time, the agent asks in its app or terminal as usual." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Altillo never approves anything on its own. If Altillo is closed or you don't answer in time, the agent asks in its app or terminal as usual." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Altillo nunca aprueba nada por su cuenta. Si Altillo está cerrado o no contestas a tiempo, el agente pregunta en su app o terminal como siempre." } }
+      }
+    },
+    "When a terminal session finishes a turn and you're not looking at it, the agent waits up to %@ for your reply before it stops. Switching back to the terminal lets it stop at once, so you can type there. App sessions (like T3 Code or Cursor) aren't held up. On by default for new Claude Code and Codex installs." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "When a terminal session finishes a turn and you're not looking at it, the agent waits up to %@ for your reply before it stops. Switching back to the terminal lets it stop at once, so you can type there. App sessions (like T3 Code or Cursor) aren't held up. On by default for new Claude Code and Codex installs." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Cuando una sesión de terminal termina un turno y no la estás mirando, el agente espera hasta %@ tu respuesta antes de detenerse. Volver a la terminal lo suelta al momento para que puedas escribir allí. Las sesiones en apps (como T3 Code o Cursor) no se retienen. Activado por defecto en instalaciones nuevas de Claude Code y Codex." } }
+      }
+    },
+    "Altillo shows when it asks for permission, but you answer in its app or terminal: its hooks can't answer for you." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Altillo shows when it asks for permission, but you answer in its app or terminal: its hooks can't answer for you." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Altillo muestra cuándo pide permiso, pero contestas en su app o terminal: sus hooks no pueden responder por ti." } }
+      }
+    },
+    "%@ isn't waiting for a reply right now, so nothing was sent. %@." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "%@ isn't waiting for a reply right now, so nothing was sent. %@." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "%@ no está esperando una respuesta ahora mismo, así que no se envió nada. %@." } }
+      }
+    },
+    "%@ in %@ stopped waiting before I could send it. %@." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "%@ in %@ stopped waiting before I could send it. %@." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "%@ en %@ dejó de esperar antes de poder enviarlo. %@." } }
+      }
+    },
+    "Sign in to Grok Build on this Mac" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Sign in to Grok Build on this Mac" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Inicia sesión en Grok Build en este Mac" } }
+      }
+    },
+    "Install Antigravity CLI (`agy` 1.5.22+) and connect in Altillo" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Install Antigravity CLI (`agy` 1.5.22+) and connect in Altillo" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Instala la CLI de Antigravity (`agy` 1.5.22+) y conecta en Altillo" } }
+      }
+    },
+    "Connect Muse Code in Altillo" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Connect Muse Code in Altillo" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Conecta Muse Code en Altillo" } }
+      }
+    },
+    "Add an Ollama API key to `~/.config/ollama/key.json`" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Add an Ollama API key to `~/.config/ollama/key.json`" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Añade una clave API de Ollama en `~/.config/ollama/key.json`" } }
+      }
+    },
+    "Install Antigravity CLI (agy) 1.5.22 or later, then try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Install Antigravity CLI (agy) 1.5.22 or later, then try again." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Instala la CLI de Antigravity (agy) 1.5.22 o posterior e inténtalo de nuevo." } }
+      }
+    },
+    "Paste the code shown in your browser and try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Paste the code shown in your browser and try again." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Pega el código que muestra tu navegador e inténtalo de nuevo." } }
+      }
+    },
+    "Requires Antigravity CLI (agy 1.5.22+)" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Requires Antigravity CLI (agy 1.5.22+)" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Requiere la CLI de Antigravity (agy 1.5.22+)" } }
+      }
+    },
+    "Connect via Antigravity CLI (manual refresh)" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Connect via Antigravity CLI (manual refresh)" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Conectar mediante la CLI de Antigravity (refresco manual)" } }
+      }
+    },
+    "Connect with Meta device code" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Connect with Meta device code" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Conectar con código de dispositivo de Meta" } }
+      }
+    },
+    "Finish signing in with Google in your browser, then paste the authorization code here:" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Finish signing in with Google in your browser, then paste the authorization code here:" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Termina de iniciar sesión con Google en tu navegador y pega aquí el código de autorización:" } }
+      }
+    },
+    "Paste authorization code" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Paste authorization code" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Pega el código de autorización" } }
+      }
+    },
+    "Confirm this code in your browser to connect Muse Code:" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Confirm this code in your browser to connect Muse Code:" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Confirma este código en tu navegador para conectar Muse Code:" } }
+      }
+    },
+    "Open Browser" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Open Browser" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Abrir navegador" } }
+      }
+    },
+    "Copy Link" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Copy Link" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Copiar enlace" } }
+      }
+    },
+    "Copy Code" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Copy Code" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Copiar código" } }
+      }
+    },
+    "Refresh Now" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Refresh Now" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Actualizar ahora" } }
+      }
+    },
+    "Manual · %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Manual · %@" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Manual · %@" } }
+      }
+    },
+    "Connect in your browser. Altillo keeps its own session in this Mac’s Keychain (or a private `agy` profile for Antigravity); your CLI sessions stay separate. Antigravity refreshes manually only." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Connect in your browser. Altillo keeps its own session in this Mac’s Keychain (or a private `agy` profile for Antigravity); your CLI sessions stay separate. Antigravity refreshes manually only." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Conecta en tu navegador. Altillo guarda su propia sesión en el llavero de este Mac (o en un perfil privado de `agy` para Antigravity); tus sesiones de CLI siguen aparte. Antigravity solo se actualiza de forma manual." } }
+      }
+    },
+    "Connect an account above. Other tools appear here when set up on this Mac." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Connect an account above. Other tools appear here when set up on this Mac." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Conecta una cuenta arriba. El resto de herramientas aparecerá aquí cuando estén configuradas en este Mac." } }
+      }
+    },
+    "Claude, Codex, Antigravity and Muse Code connect directly to Altillo. Other providers use their local sign-in or key. Credentials go only to the corresponding provider." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Claude, Codex, Antigravity and Muse Code connect directly to Altillo. Other providers use their local sign-in or key. Credentials go only to the corresponding provider." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Claude, Codex, Antigravity y Muse Code se conectan directamente a Altillo. El resto usa su sesión local o clave API. Las credenciales solo se envían a su proveedor." } }
+      }
     }
   },
   "version" : "1.0"

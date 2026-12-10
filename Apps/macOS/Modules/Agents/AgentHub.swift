@@ -342,7 +342,8 @@ final class AgentHub {
             dismissed[id] = nil
         }
         let previous = byID[id]
-        let host = previous?.host?.appBundleID == nil ? AgentTerminalFocus.host(for: envelope) : nil
+        let host = (previous?.host?.appBundleID == nil || previous?.host?.pid == nil)
+            ? AgentTerminalFocus.host(for: envelope) : nil
 
         var permission: AgentPermissionRequest?
         if case .permissionRequested(let call, let suggestions) = event.kind {

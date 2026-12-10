@@ -15,12 +15,15 @@ public protocol UsageCollector: Sendable {
     var setupHint: String { get }
     /// Cheap check (files/binaries exist), no network: is there anything to read at all?
     func isAvailable() async -> Bool
+    /// True when this provider must only refresh on explicit user action (never in the periodic background loop).
+    var refreshesManuallyOnly: Bool { get }
     /// One read. `previous` holds the last good numbers so a failure can keep them (stale-while-revalidate).
     func fetch(previous: ProviderUsage?, now: Date) async -> ProviderUsage
 }
 
 public extension UsageCollector {
     var setupHint: String { "Sign in to \(displayName) on this Mac" }
+    var refreshesManuallyOnly: Bool { false }
 }
 
 /// Collectors Altillo ships with, in display order.
@@ -28,7 +31,7 @@ public enum UsageCollectors {
     public static func all() -> [any UsageCollector] {
         [
             ClaudeCollector(), CodexCollector(), CursorCollector(), CopilotCollector(), GeminiCollector(),
-            GrokCollector(), ZAICollector(), DevinCollector(), OpenCodeCollector(),
+            GrokCollector(), ZAICollector(), DevinCollector(), OpenCodeCollector(), MuseCollector(), OllamaCollector(),
         ]
     }
 }

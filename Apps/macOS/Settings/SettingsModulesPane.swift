@@ -817,11 +817,12 @@ private struct SettingsUsageGroup: View {
                 }
             }
             UsageAccountSettings(store: store)
-            let setUp = (store?.setUpEntries ?? []).filter { $0.id != .claude && $0.id != .codex }
-            let notSetUp = (store?.notSetUpEntries ?? []).filter { $0.id != .claude && $0.id != .codex }
+            let ownAccounts: Set<UsageProviderID> = [.claude, .codex, .gemini, .muse]
+            let setUp = (store?.setUpEntries ?? []).filter { !ownAccounts.contains($0.id) }
+            let notSetUp = (store?.notSetUpEntries ?? []).filter { !ownAccounts.contains($0.id) }
             if setUp.isEmpty {
                 Text(store?.hasChecked == true
-                     ? "Connect Claude or Codex above. Other tools appear here when set up on this Mac."
+                     ? "Connect an account above. Other tools appear here when set up on this Mac."
                      : "Looking for your AI tools…")
                     .settingsHint()
             } else {
@@ -837,7 +838,7 @@ private struct SettingsUsageGroup: View {
                 notSetUpList(notSetUp)
             }
             if !setUp.isEmpty || !notSetUp.isEmpty {
-                Text("Claude and Codex connect directly to Altillo. Their sessions stay in this Mac's Keychain and renew automatically. Other providers use their local sign-in or key. Credentials go only to the corresponding provider.")
+                Text("Claude, Codex, Antigravity and Muse Code connect directly to Altillo. Other providers use their local sign-in or key. Credentials go only to the corresponding provider.")
                     .settingsHint()
                 Link("See privacy details", destination: Self.privacy)
                     .font(.system(size: 11.5, weight: .medium))
@@ -1034,22 +1035,20 @@ private struct SettingsUsageSetupRow: View {
 /// These collectors reuse a tool's session. Never present this as an Altillo-owned browser sign-in.
 private enum UsageConnectionGuide {
     static func supports(_ id: UsageProviderID) -> Bool {
-        ["grok", "copilot", "gemini"].contains(id.rawValue)
+        ["grok", "copilot"].contains(id.rawValue)
     }
 
     static func source(for id: UsageProviderID) -> String {
         switch id.rawValue {
         case "grok": String(localized: "Uses the Grok CLI sign-in on this Mac")
-        case "copilot": String(localized: "Uses your editor or GitHub CLI sign-in")
-        default: String(localized: "Uses Antigravity, not the Gemini website")
+        default: String(localized: "Uses your editor or GitHub CLI sign-in")
         }
     }
 
     static func steps(for id: UsageProviderID) -> String {
         switch id.rawValue {
         case "grok": String(localized: "Altillo cannot sign in to Grok directly yet. Install the Grok CLI, then run this command in Terminal and complete its browser sign-in. If the session expires, run it again.")
-        case "copilot": String(localized: "Altillo cannot sign in to Copilot directly yet. Sign in to GitHub Copilot in your editor, or run this command in Terminal with the GitHub account that has Copilot.")
-        default: String(localized: "Altillo cannot sign in to Google directly yet. Open Antigravity and sign in with Google. Keep it open while checking usage. This shows Antigravity quotas, not usage on gemini.google.com.")
+        default: String(localized: "Altillo cannot sign in to Copilot directly yet. Sign in to GitHub Copilot in your editor, or run this command in Terminal with the GitHub account that has Copilot.")
         }
     }
 
@@ -1065,8 +1064,7 @@ private enum UsageConnectionGuide {
         let address: String
         switch id.rawValue {
         case "grok": address = "https://github.com/xai-org/grok-build"
-        case "copilot": address = "https://cli.github.com/manual/gh_auth_login"
-        default: address = "https://antigravity.google/docs/getting-started"
+        default: address = "https://cli.github.com/manual/gh_auth_login"
         }
         return URL(string: address)!
     }
@@ -1076,15 +1074,6 @@ private struct SettingsUsageConnectionHelp: View {
     let id: UsageProviderID
     let store: UsageStore?
     @State private var copied = false
-    @State private var couldNotOpen = false
-
-    private var antigravityApp: URL? {
-        guard id.rawValue == "gemini" else { return nil }
-        let home = FileManager.default.homeDirectoryForCurrentUser
-        return [URL(fileURLWithPath: "/Applications/Antigravity.app"),
-                home.appendingPathComponent("Applications/Antigravity.app")]
-            .first { FileManager.default.fileExists(atPath: $0.path) }
-    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -1105,19 +1094,6 @@ private struct SettingsUsageConnectionHelp: View {
                 }
             }
             HStack(spacing: 12) {
-                if let antigravityApp {
-                    Button("Open Antigravity") {
-                        Task { @MainActor in
-                            do {
-                                _ = try await NSWorkspace.shared.openApplication(
-                                    at: antigravityApp, configuration: NSWorkspace.OpenConfiguration())
-                                couldNotOpen = false
-                            } catch {
-                                couldNotOpen = true
-                            }
-                        }
-                    }
-                }
                 Link("Setup Guide", destination: UsageConnectionGuide.documentation(for: id))
                 if let store {
                     Button(store.isRefreshing ? "Checking…" : "Check Again") { store.refreshNow() }
@@ -1125,11 +1101,6 @@ private struct SettingsUsageConnectionHelp: View {
                 }
             }
             .font(.system(size: 11.5))
-            if couldNotOpen {
-                Text("Couldn’t open Antigravity. Open it from Applications, then sign in.")
-                    .font(.system(size: 11))
-                    .foregroundStyle(Desvan.Palette.warning)
-            }
             Text("After signing in, turn on monitoring and choose Check Again. Altillo reads the saved session; your tool renews it.")
                 .settingsHint()
                 .fixedSize(horizontal: false, vertical: true)
@@ -1141,7 +1112,6 @@ private struct SettingsUsageConnectionHelp: View {
     VStack(alignment: .leading, spacing: 20) {
         SettingsUsageConnectionHelp(id: UsageProviderID(rawValue: "grok"), store: nil)
         SettingsUsageConnectionHelp(id: UsageProviderID(rawValue: "copilot"), store: nil)
-        SettingsUsageConnectionHelp(id: UsageProviderID(rawValue: "gemini"), store: nil)
     }
     .padding(24)
     .frame(width: 560)

@@ -28,6 +28,7 @@ struct DesvanUsageView: View {
                 model: model,
                 providers: providers,
                 trends: Dictionary(uniqueKeysWithValues: providers.map { ($0.id, store.trend(for: $0.id)) }),
+                manualOnly: store.manualOnlyProviders,
                 retry: { store.refreshNow() }
             )
         } else if !store.hasChecked {
@@ -50,6 +51,7 @@ private struct DesvanUsageBoard: View {
     let model: NotchModel
     let providers: [ProviderUsage]
     let trends: [UsageProviderID: [UsageTrendPoint]]
+    var manualOnly: Set<UsageProviderID> = []
     let retry: (() -> Void)?
 
     var body: some View {
@@ -62,6 +64,7 @@ private struct DesvanUsageBoard: View {
                                 usage: usage,
                                 trend: trends[usage.id] ?? [],
                                 now: context.date,
+                                isManualOnly: manualOnly.contains(usage.id),
                                 retry: retry,
                                 width: max(geometry.size.width - 32, 0)
                             )
@@ -91,6 +94,7 @@ private struct DesvanUsageRow: View {
     let usage: ProviderUsage
     let trend: [UsageTrendPoint]
     let now: Date
+    var isManualOnly = false
     let retry: (() -> Void)?
     let width: CGFloat
 
@@ -101,7 +105,7 @@ private struct DesvanUsageRow: View {
         if main.kind != .weekly, let weekly = usage.weekly { return weekly }
         return usage.windows.filter { $0.id != main.id }.max { $0.used < $1.used }
     }
-    private var isStale: Bool { usage.isStale(now: now, limit: UsageStore.staleAfter) }
+    private var isStale: Bool { !isManualOnly && usage.isStale(now: now, limit: UsageStore.staleAfter) }
     private var hasOldNumbers: Bool { isStale || usage.problem != nil }
     private var isWide: Bool { width >= 470 }
     /// Room for the longest refill line on one line, clock included.
@@ -246,6 +250,18 @@ private struct DesvanUsageRow: View {
                 .font(Desvan.Typeface.rounded(12, weight: .medium))
                 .foregroundStyle(Desvan.Palette.paper)
                 .monospacedDigit()
+                if isManualOnly, let retry {
+                    HStack(spacing: 6) {
+                        Text("Manual · \(NotchFormat.ago(usage.fetchedAt, now: now))")
+                            .font(Desvan.Typeface.rounded(11, weight: .medium))
+                            .foregroundStyle(Desvan.Palette.paperTertiary)
+                        Button("Refresh", action: retry)
+                            .buttonStyle(DesvanButtonStyle(kind: .quiet, height: 22))
+                    }
+                }
+            } else if isManualOnly, let retry {
+                Button("Refresh", action: retry)
+                    .buttonStyle(DesvanButtonStyle(kind: .quiet, height: 26))
             }
             if trend.count > 1 {
                 DesvanUsageTrend(points: trend)

@@ -55,8 +55,30 @@ struct CursorMapperTests {
         #expect(mapped.windows[0].used == 0.2)
         #expect(mapped.windows[0].resetsAt == Date(timeIntervalSince1970: 1_790_899_200))
         #expect(mapped.windows[0].duration == TimeInterval(1_790_899_200 - 1_788_220_800))
+        #expect(mapped.windows[1].label == "Build models")
         #expect(mapped.windows[1].used == 0.125)
         #expect(mapped.windows[2].used == 0.075)
+    }
+
+    @Test func unifiedAccountUsesSinglePoolWithoutGrokBot() async throws {
+        let weeklyUsage = """
+        {"enabled": true, "billingCycleStart": "1788220800000", "billingCycleEnd": "1788825600000",
+         "planUsage": {"totalPercentUsed": 45, "autoPercentUsed": 20, "apiPercentUsed": 25}}
+        """
+        let token = cursorJWT(sub: "auth0|u", expires: referenceNow.addingTimeInterval(30 * 86400))
+        let cred = CursorCredentials(accessToken: token, membershipType: "pro", source: .stateDatabase)
+        let transport = RoutedTransport([
+            ("GetCurrentPeriodUsage", .response(status: 200, body: weeklyUsage)),
+            ("GetPlanInfo", .response(status: 200, body: #"{"planInfo":{"planName":"SuperGrok"},"isMerged":true}"#)),
+            ("GetSandUsageStatus", .response(status: 200, body: CursorFixtures.grokBot)),
+        ])
+        let usage = await CursorCollector(credentials: FixedCursorCredentials(lookup: .found(cred)),
+                                          transport: transport).fetch(previous: nil, now: referenceNow)
+        #expect(usage.displayName == "Grok Build")
+        #expect(usage.plan == "Super Grok")
+        #expect(usage.windows.map(\.id) == ["total"])
+        #expect(usage.windows.first?.kind == .weekly)
+        #expect(usage.windows.first?.used == 0.45)
     }
 
     @Test func spendingOnlyPlanDoesNotBecomeAQuota() throws {
@@ -216,7 +238,7 @@ struct CursorCollectorTests {
         let transport = RoutedTransport([])
         let usage = await collector(.found(expired), transport).fetch(previous: nil, now: referenceNow)
         #expect(usage.problem == .sessionExpired)
-        #expect(usage.problemDetail == "Open Cursor once to renew its sign-in.")
+        #expect(usage.problemDetail == "Open Grok Build once to renew its sign-in.")
         #expect(usage.plan == "Pro")
         #expect(transport.requests.isEmpty)
     }
@@ -247,7 +269,7 @@ struct CursorCollectorTests {
     @Test func missingSignInAndNoPlan() async {
         let missing = await collector(.notFound, RoutedTransport([])).fetch(previous: nil, now: referenceNow)
         #expect(missing.problem == .notSignedIn)
-        #expect(missing.problemDetail == "Cursor isn't signed in on this Mac.")
+        #expect(missing.problemDetail == "Grok Build isn't signed in on this Mac.")
         let denied = await collector(.accessDenied, RoutedTransport([])).fetch(previous: nil, now: referenceNow)
         #expect(denied.problem == .accessDenied)
 

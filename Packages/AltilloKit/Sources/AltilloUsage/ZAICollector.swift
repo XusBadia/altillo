@@ -60,6 +60,10 @@ public struct ZAICollector: UsageCollector {
 
         switch quota {
         case .ok(let data):
+            if ZAIUsageMapper.isRejectedKey(data) {
+                return failure(.sessionExpired, detail: "Z.ai rejected the API key. Check it at z.ai/manage-apikey.",
+                               previous: previous, plan: plan, now: now)
+            }
             if ZAIUsageMapper.isNoCodingPlan(data) {
                 return failure(.notSignedIn, detail: "This Z.ai account has no GLM Coding Plan.", previous: previous,
                                plan: plan, now: now)
@@ -99,6 +103,12 @@ enum ZAIUsageMapper {
 
     static let hour: TimeInterval = 3600
     static let day: TimeInterval = 86400
+
+    /// A 2xx `{"success":false,"code":401,…}`: Z.ai rejected the API key inside an HTTP 200 body.
+    static func isRejectedKey(_ data: Data) -> Bool {
+        guard let root = UsageParsing.object(data), root["success"] as? Bool == false else { return false }
+        return UsageParsing.number(root["code"]) == 401
+    }
 
     /// A 2xx `{"success":false,…"msg":"…coding plan…"}`: the key is fine but there's no GLM Coding Plan to meter.
     static func isNoCodingPlan(_ data: Data) -> Bool {

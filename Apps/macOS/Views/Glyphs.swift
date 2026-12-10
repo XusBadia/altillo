@@ -81,6 +81,8 @@ struct AgentGlyph: View {
         case "gemini", "antigravity", "google-antigravity": .symbol("sparkle", tile: 0x3F6FD8, ink: 0xFFFFFF)
         case "devin", "cognition": .monogram("D", tile: 0x0F766E, ink: 0xFFFFFF)
         case "opencode": .symbol("curlybraces", tile: 0x2A231C, ink: 0xF6EFE3)
+        case "muse", "muse-code": .monogram("M", tile: 0x0668E1, ink: 0xFFFFFF)
+        case "ollama": .monogram("O", tile: 0x262626, ink: 0xF6EFE3)
         default: fallback(for: provider, name: name)
         }
     }

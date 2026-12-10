@@ -2,7 +2,7 @@ import AltilloCore
 import AltilloUsage
 import Foundation
 
-/// Production catalog: Claude and Codex use only sessions explicitly connected to Altillo.
+/// Production catalog: Claude, Codex, Antigravity and Muse Code use only sessions explicitly connected to Altillo.
 enum UsageAccountCollectors {
     static func all(session: UsageAccountSession = .shared) -> [any UsageCollector] {
         [
@@ -16,8 +16,17 @@ enum UsageAccountCollectors {
                            refreshAfterUnauthorized: {
                                _ = try await session.codexAuth(now: .now, forceRefresh: true)
                            }),
-            CursorCollector(), CopilotCollector(), GeminiCollector(), GrokCollector(), ZAICollector(),
-            DevinCollector(), OpenCodeCollector(),
+            CursorCollector(),
+            CopilotCollector(),
+            GeminiCollector(profileID: { try await session.antigravityProfileID() },
+                            availability: { await session.hasAccount(.gemini) }),
+            GrokCollector(),
+            ZAICollector(),
+            DevinCollector(),
+            OpenCodeCollector(),
+            MuseCollector(accountToken: { try await session.museToken() },
+                          availability: { await session.hasAccount(.muse) }),
+            OllamaCollector(),
         ]
     }
 }

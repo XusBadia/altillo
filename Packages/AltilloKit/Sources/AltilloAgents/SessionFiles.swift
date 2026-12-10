@@ -16,10 +16,12 @@ public struct SessionFileSnapshot: Hashable, Sendable {
     public var startedAt: Date?
     /// `claude -p` / `codex exec`: the session ends when its turn does.
     public var isInteractive: Bool
+    /// Host inferred from the session file (`entrypoint` in Claude, `originator`/`source` in Codex).
+    public var host: AgentHost?
 
     public init(agent: AgentKind, sessionID: String, cwd: String, projectHint: String? = nil, phase: AgentPhase,
                 activity: String? = nil, lastMessage: String? = nil, lastActivity: Date, startedAt: Date? = nil,
-                isInteractive: Bool = true) {
+                isInteractive: Bool = true, host: AgentHost? = nil) {
         self.agent = agent
         self.sessionID = sessionID
         self.cwd = cwd
@@ -30,6 +32,7 @@ public struct SessionFileSnapshot: Hashable, Sendable {
         self.lastActivity = lastActivity
         self.startedAt = startedAt
         self.isInteractive = isInteractive
+        self.host = host
     }
 }
 
@@ -185,7 +188,7 @@ public enum ClaudeTranscript {
             agent: .claude, sessionID: sessionID, cwd: cwd ?? "", projectHint: projectFolder.map(projectName),
             phase: phase, activity: phase == .working || phase == .waitingAnswer ? decided?.activity : nil,
             lastMessage: decided?.message, lastActivity: max(latest ?? modified, modified),
-            isInteractive: interactive)
+            isInteractive: interactive, host: AgentHostInference.claudeHost(entrypoint: entrypoint))
     }
 
     private static func finish(_ texts: [String]) -> (phase: AgentPhase, activity: String?, message: String?) {
@@ -226,6 +229,7 @@ public enum CodexRollout {
         public var sessionID: String?
         public var cwd: String?
         public var originator: String?
+        public var source: String?
         public var startedAt: Date?
         /// A subagent thread (shown through its parent).
         public var isSubagent: Bool
@@ -252,6 +256,7 @@ public enum CodexRollout {
         return Meta(
             sessionID: payload["id"].nonEmptyString ?? payload["session_id"].nonEmptyString,
             cwd: payload["cwd"].nonEmptyString, originator: payload["originator"].nonEmptyString,
+            source: source?.string,
             startedAt: Timestamps.parse(payload["timestamp"]?.string ?? entry["timestamp"]?.string),
             isSubagent: isSubagent, isAutomation: threadSource == "automation",
             isExec: payload["originator"]?.string == "codex_exec" || source?.string == "exec")
@@ -311,7 +316,8 @@ public enum CodexRollout {
             phase: resolved, activity: resolved == .working ? activity : nil,
             lastMessage: resolved == .working ? nil : lastMessage,
             lastActivity: max(latest ?? modified, modified), startedAt: meta?.startedAt,
-            isInteractive: interactive)
+            isInteractive: interactive,
+            host: AgentHostInference.codexHost(originator: meta?.originator, source: meta?.source))
     }
 
     /// A rollout tool call as an activity line.

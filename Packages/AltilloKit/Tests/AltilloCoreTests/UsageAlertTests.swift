@@ -69,6 +69,28 @@ struct UsageAlertTests {
         #expect(steps == [[], [.threshold(80)], []])
     }
 
+    @Test func rollingResetAdvancingBeforeOldResetDoesNotReFire() {
+        // OpenCode's rolling 5h window shifts resetsAt forward while the old reset is still in the future.
+        let steps = run([
+            provider(0.5, resetsAt: reset),
+            provider(0.82, resetsAt: reset),
+            provider(0.84, resetsAt: reset.addingTimeInterval(300)),
+            provider(0.86, resetsAt: reset.addingTimeInterval(600)),
+        ])
+        #expect(steps == [[], [.threshold(80)], [], []])
+
+        // Once the old reset has actually passed, a later reset starts a new window even with a smaller drop.
+        let times = [start, start.addingTimeInterval(60), reset.addingTimeInterval(60), reset.addingTimeInterval(120)]
+        let nextReset = reset.addingTimeInterval(5 * 3600)
+        let afterExpiry = run([
+            provider(0.5, resetsAt: reset),
+            provider(0.85, resetsAt: reset),
+            provider(0.6, resetsAt: nextReset),
+            provider(0.82, resetsAt: nextReset),
+        ], at: times)
+        #expect(afterExpiry == [[], [.threshold(80)], [.refilled], [.threshold(80)]])
+    }
+
     @Test func largeDropWithoutResetTimesIsANewWindow() {
         let steps = run([provider(0.5, resetsAt: nil), provider(0.9, resetsAt: nil), provider(0.1, resetsAt: nil),
                          provider(0.3, resetsAt: nil)])

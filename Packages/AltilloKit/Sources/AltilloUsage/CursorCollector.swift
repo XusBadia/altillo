@@ -22,10 +22,10 @@ public struct CursorCollector: UsageCollector {
     public static let usageSummaryURL = URL(string: "https://cursor.com/api/usage-summary")!
 
     public let providerID: UsageProviderID = .cursor
-    public let displayName = "Cursor"
-    public var setupHint: String { "Sign in to Cursor on this Mac" }
+    public let displayName = "Grok Build"
+    public var setupHint: String { "Sign in to Grok Build on this Mac" }
 
-    static let renewDetail = "Open Cursor once to renew its sign-in."
+    static let renewDetail = "Open Grok Build once to renew its sign-in."
 
     private let credentials: any CursorCredentialReading
     private let transport: any HTTPTransport
@@ -46,10 +46,10 @@ public struct CursorCollector: UsageCollector {
         let credential: CursorCredentials
         switch await credentials.read(now: now) {
         case .notFound:
-            return failure(.notSignedIn, detail: "Cursor isn't signed in on this Mac.", previous: previous, plan: nil,
-                           now: now)
+            return failure(.notSignedIn, detail: "Grok Build isn't signed in on this Mac.", previous: previous,
+                           plan: nil, now: now)
         case .accessDenied:
-            return failure(.accessDenied, detail: "Access to Cursor's keychain item was refused.",
+            return failure(.accessDenied, detail: "Access to Grok Build's keychain item was refused.",
                            previous: previous, plan: nil, now: now)
         case .found(let found):
             credential = found
@@ -84,18 +84,19 @@ public struct CursorCollector: UsageCollector {
         async let grokReply = optional(connectRequest(Self.grokBotURL, credential), now: now)
 
         let planInfo = await planReply
+        let isMerged = planInfo?["isMerged"] as? Bool == true
         let planName = (planInfo?["planInfo"] as? [String: Any]).flatMap { UsageParsing.string($0["planName"]) }
         var plan = CursorUsageMapper.plan(planName) ?? storedPlan
 
         if usage["enabled"] as? Bool == false {
-            return failure(.notSignedIn, detail: "This Cursor account has no active plan with usage limits.",
+            return failure(.notSignedIn, detail: "This Grok Build account has no active plan with usage limits.",
                            previous: previous, plan: plan, now: now)
         }
 
         let routingPlan = ["Team", "Enterprise"].contains(storedPlan ?? "") ? storedPlan : planName
-        var mapped = CursorUsageMapper.mapPlanUsage(usage)
-        if mapped == nil || CursorUsageMapper.prefersDashboardSummary(usage, planName: routingPlan,
-                                                                      planInfoMissing: planInfo == nil) {
+        var mapped = CursorUsageMapper.mapPlanUsage(usage, isMerged: isMerged)
+        if !isMerged && (mapped == nil || CursorUsageMapper.prefersDashboardSummary(usage, planName: routingPlan,
+                                                                                    planInfoMissing: planInfo == nil)) {
             // Team/enterprise and request-based accounts: the dashboard's REST endpoints carry the real numbers.
             async let summaryReply = optional(cookieRequest(Self.usageSummaryURL, credential), now: now)
             async let requestsReply = optional(restUsageRequest(credential), now: now)
@@ -107,12 +108,12 @@ public struct CursorCollector: UsageCollector {
                 }
             }
         }
-        if let grok = await grokReply, let window = CursorUsageMapper.grokBotWindow(grok) {
+        if !isMerged, let grok = await grokReply, let window = CursorUsageMapper.grokBotWindow(grok) {
             if mapped == nil { mapped = CursorUsageMapper.Mapped(windows: []) }
             mapped?.windows.append(window)
         }
         guard let result = mapped else {
-            return failure(.unexpectedResponse("Cursor usage response changed shape"), detail: nil,
+            return failure(.unexpectedResponse("Grok Build usage response changed shape"), detail: nil,
                            previous: previous, plan: plan, now: now)
         }
 
@@ -175,19 +176,29 @@ enum CursorUsageMapper {
     // MARK: GetCurrentPeriodUsage
 
     /// Only percentages reported by the API qualify; currency limits never become quotas.
-    static func mapPlanUsage(_ usage: [String: Any]) -> Mapped? {
+    /// Unified accounts (`isMerged == true`, Grok Build + X + Grok merged) have one weekly included pool (`totalPercentUsed`).
+    static func mapPlanUsage(_ usage: [String: Any], isMerged: Bool = false) -> Mapped? {
         guard usage["enabled"] as? Bool != false, let planUsage = usage["planUsage"] as? [String: Any] else {
             return nil
         }
         let (resetsAt, duration) = cycle(start: UsageParsing.date(usage["billingCycleStart"]),
                                          end: UsageParsing.date(usage["billingCycleEnd"]))
+        if isMerged {
+            guard let percent = UsageParsing.number(planUsage["totalPercentUsed"]), percent >= 0 else { return nil }
+            let isWeekly = duration <= 8 * 86400
+            let window = UsageWindow(id: "total", kind: isWeekly ? .weekly : .monthly,
+                                     label: isWeekly ? "Week" : "Month",
+                                     used: Group1Support.fraction(percent: percent),
+                                     resetsAt: resetsAt, duration: duration)
+            return Mapped(windows: [window])
+        }
         let windows = percentageWindows(planUsage, resetsAt: resetsAt, duration: duration)
         return windows.isEmpty ? nil : Mapped(windows: windows)
     }
 
     private static func percentageWindows(_ bucket: [String: Any], resetsAt: Date?, duration: TimeInterval)
         -> [UsageWindow] {
-        [("totalPercentUsed", "total", "Month"), ("autoPercentUsed", "auto", "Cursor models"),
+        [("totalPercentUsed", "total", "Month"), ("autoPercentUsed", "auto", "Build models"),
          ("apiPercentUsed", "api", "Other models")].compactMap { key, id, label in
             guard let percent = UsageParsing.number(bucket[key]), percent >= 0 else { return nil }
             return UsageWindow(id: id, kind: .monthly, label: label,

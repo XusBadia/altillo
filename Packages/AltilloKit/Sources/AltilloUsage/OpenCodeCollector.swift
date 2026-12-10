@@ -102,7 +102,7 @@ public struct OpenCodeCollector: UsageCollector {
 
         switch await HTTPReply.send(request, with: transport, now: now) {
         case .success(let body):
-            guard let windows = OpenCodeUsageMapper.map(body) else {
+            guard let windows = OpenCodeUsageMapper.map(body, capturedAt: now) else {
                 return failure(.unexpectedResponse("OpenCode usage response changed shape"), detail: nil,
                                previous: previous, now: now)
             }
@@ -135,21 +135,30 @@ enum OpenCodeUsageMapper {
     static let sessionDuration: TimeInterval = 5 * 3600
     static let weekDuration: TimeInterval = 7 * 86400
     static let monthDuration: TimeInterval = 30 * 86400
+    /// Rolling 5h at 0 % returns a placeholder `resetsAt = now + 5h`; drop it within 2 s of a full period.
+    static let placeholderResetTolerance: TimeInterval = 2
 
     /// `{"usage":{"rolling":{"percent":12,"resetsAt":"…"},"weekly":{…},"monthly":{…}}}`. Missing windows are
     /// skipped; nil when none is readable.
-    static func map(_ data: Data) -> [UsageWindow]? {
+    static func map(_ data: Data, capturedAt: Date? = nil) -> [UsageWindow]? {
         guard let body = UsageParsing.object(data), let usage = body["usage"] as? [String: Any] else { return nil }
-        let specs: [(key: String, id: String, kind: UsageWindow.Kind, label: String, duration: TimeInterval)] = [
-            ("rolling", "session", .session, "Session", sessionDuration),
-            ("weekly", "weekly", .weekly, "Week", weekDuration),
-            ("monthly", "monthly", .monthly, "Month", monthDuration),
+        let specs: [(key: String, id: String, kind: UsageWindow.Kind, label: String, duration: TimeInterval,
+                     dropsPlaceholder: Bool)] = [
+            ("rolling", "session", .session, "Session", sessionDuration, true),
+            ("weekly", "weekly", .weekly, "Week", weekDuration, false),
+            ("monthly", "monthly", .monthly, "Month", monthDuration, false),
         ]
         let windows = specs.compactMap { spec -> UsageWindow? in
             guard let object = usage[spec.key] as? [String: Any],
                   let percent = UsageParsing.number(object["percent"]) else { return nil }
-            return UsageWindow(id: spec.id, kind: spec.kind, label: spec.label, used: max(0, percent) / 100,
-                               resetsAt: UsageParsing.date(object["resetsAt"]), duration: spec.duration)
+            let used = max(0, percent) / 100
+            var resetsAt = UsageParsing.date(object["resetsAt"])
+            if spec.dropsPlaceholder, used == 0, let capturedAt, let reported = resetsAt,
+               abs(reported.timeIntervalSince(capturedAt) - spec.duration) <= placeholderResetTolerance {
+                resetsAt = nil
+            }
+            return UsageWindow(id: spec.id, kind: spec.kind, label: spec.label, used: used,
+                               resetsAt: resetsAt, duration: spec.duration)
         }
         return windows.isEmpty ? nil : windows
     }

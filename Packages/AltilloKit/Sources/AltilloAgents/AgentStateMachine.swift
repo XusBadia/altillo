@@ -163,11 +163,16 @@ public enum AgentStateMachine {
             var session = AgentSession(
                 agent: snapshot.agent, sessionID: snapshot.sessionID, cwd: snapshot.cwd, phase: snapshot.phase,
                 activity: snapshot.activity, startedAt: snapshot.startedAt ?? snapshot.lastActivity,
-                lastActivity: snapshot.lastActivity, lastMessage: snapshot.lastMessage, source: .sessionFile)
+                lastActivity: snapshot.lastActivity, lastMessage: snapshot.lastMessage, host: snapshot.host,
+                source: .sessionFile)
             if snapshot.cwd.isEmpty { session.project = snapshot.projectHint ?? "" }
             return session
         }
         if session.cwd.isEmpty, !snapshot.cwd.isEmpty { session.setCWD(snapshot.cwd) }
+        if let inferredHost = snapshot.host {
+            // Hooks win over inferred session-file hosts; fill only missing fields.
+            session.host = inferredHost.merged(with: session.host)
+        }
         let fileIsAhead = snapshot.lastActivity.timeIntervalSince(session.lastActivity) > hookGrace
         if session.source == .hooks && !fileIsAhead {
             if session.lastMessage == nil, session.phase == .waitingAnswer || session.phase == .finished {
@@ -298,12 +303,14 @@ extension AgentSession {
 }
 
 extension AgentHost {
-    /// Fills blanks in `self` from `other` (a later hook knows the same or more).
-    func merged(with other: AgentHost) -> AgentHost {
-        AgentHost(appBundleID: other.appBundleID ?? appBundleID, appName: other.appName ?? appName,
-                  terminalProgram: other.terminalProgram ?? terminalProgram,
-                  terminalSessionID: other.terminalSessionID ?? terminalSessionID, tty: other.tty ?? tty,
-                  pid: other.pid ?? pid)
+    /// Fills blanks in `self` from `other` (a later hook knows the same or more; `other` wins when non-nil).
+    func merged(with other: AgentHost?) -> AgentHost {
+        guard let other else { return self }
+        return AgentHost(appBundleID: other.appBundleID ?? appBundleID, appName: other.appName ?? appName,
+                         terminalProgram: other.terminalProgram ?? terminalProgram,
+                         terminalSessionID: other.terminalSessionID ?? terminalSessionID, tty: other.tty ?? tty,
+                         pid: other.pid ?? pid,
+                         kind: other.kind != .unknown ? other.kind : kind)
     }
 }
 

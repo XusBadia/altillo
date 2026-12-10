@@ -76,6 +76,33 @@ struct AgentsPresentationTests {
         #expect(AgentKind(rawValue: "gemini").name == "Gemini")
     }
 
+    @Test func destinationAdaptsWordingForAppsTerminalsAndUnknownHosts() {
+        var t3Session = session("t3", .waitingAnswer, source: .sessionFile)
+        t3Session.host = AgentHost(appBundleID: "com.t3tools.t3code", appName: "T3 Code", kind: .app)
+        let t3 = AgentsLogic.destination(for: t3Session)
+        #expect(t3.canFocus)
+        #expect(t3.answerPrompt == "Answer in T3 Code")
+        #expect(t3.goButtonTitle == "Open T3 Code")
+        #expect(t3.askingNow == "It's asking in T3 Code now")
+
+        var termSession = session("term", .waitingAnswer, source: .sessionFile)
+        termSession.host = AgentHost(kind: .terminal)
+        let term = AgentsLogic.destination(for: termSession)
+        #expect(!term.canFocus)
+        #expect(term.answerPrompt == "Answer in the terminal")
+        #expect(term.goButtonTitle == "Go to terminal")
+
+        var genericApp = session("app", .waitingAnswer, source: .sessionFile)
+        genericApp.host = AgentHost(kind: .app)
+        let app = AgentsLogic.destination(for: genericApp)
+        #expect(!app.canFocus)
+        #expect(app.answerPrompt == "Answer in the app")
+
+        let unknown = AgentsLogic.destination(for: session("u", .waitingAnswer, agent: .opencode))
+        #expect(!unknown.canFocus)
+        #expect(unknown.answerPrompt == "Answer in OpenCode")
+    }
+
     // MARK: Ears
 
     @Test func theEarAndTheContextualEarFollowTheHub() {

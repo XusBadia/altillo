@@ -34,10 +34,15 @@ enum AgentTerminalFocus {
         }
         let sessionID = env["ITERM_SESSION_ID"] ?? env["TERM_SESSION_ID"] ?? env["KITTY_WINDOW_ID"]
             ?? env["WEZTERM_PANE"] ?? env["TMUX_PANE"]
-        return AgentHost(
+        return AgentHostInference.classifyHookHost(
             appBundleID: app?.bundleIdentifier ?? env["__CFBundleIdentifier"],
-            appName: app?.localizedName, terminalProgram: env["TERM_PROGRAM"], terminalSessionID: sessionID,
-            tty: envelope.tty, pid: envelope.agentPID ?? env["CLAUDE_PID"].flatMap { Int32($0) })
+            appName: app?.localizedName,
+            terminalProgram: env["TERM_PROGRAM"],
+            terminalSessionID: sessionID,
+            tty: envelope.tty,
+            pid: envelope.agentPID ?? env["CLAUDE_PID"].flatMap { Int32($0) },
+            entrypoint: env["CLAUDE_CODE_ENTRYPOINT"]
+        )
     }
 
     /// Activates the host app, then selects the tab when the host supports it.

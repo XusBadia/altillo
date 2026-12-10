@@ -122,8 +122,10 @@ private struct DesvanAgentCard: View {
         session.phase == .waitingPermission ? session.pendingRequest : nil
     }
 
+    private var destination: AgentDestination { AgentsLogic.destination(for: session) }
+
     /// Only hooks (or OpenCode's server) can carry an answer back; a session seen through its file is answered in
-    /// the terminal.
+    /// its app or terminal.
     private var canAnswer: Bool { session.source != .sessionFile && request != nil }
 
     /// A reply typed here can reach the agent (a stop hook holding the turn open, or OpenCode's server).
@@ -137,9 +139,7 @@ private struct DesvanAgentCard: View {
         guard !announcedReplyExpiry, session.phase == .waitingAnswer,
               session.reply != nil, replyChannel(now: now) == nil else { return }
         announcedReplyExpiry = true
-        AccessibilityNotification.Announcement(
-            String(localized: "Altillo's reply window expired. Answer in the terminal.")
-        ).post()
+        AccessibilityNotification.Announcement(destination.replyWindowExpired).post()
     }
 
     var body: some View {
@@ -170,12 +170,13 @@ private struct DesvanAgentCard: View {
                             .textSelection(.enabled)
                     }
                     if let channel = replyChannel(now: now) {
-                        // Go to terminal shares the quick answers' row: a row of its own pushed the card past
+                        // Open host button shares the quick answers' row: a row of its own pushed the card past
                         // the section's height.
-                        DesvanReplyField(agentName: session.agent.name, channel: channel, now: now, text: $replyDraft,
+                        DesvanReplyField(agentName: session.agent.name, destination: destination, channel: channel,
+                                         now: now, text: $replyDraft,
                                          send: { actions.reply(session, $0) },
                                          letStop: { actions.letStop(session) }) {
-                            terminalButton(prominent: true)
+                            focusHostButton(prominent: true)
                         }
                     } else {
                         buttons(expired: expired)
@@ -225,7 +226,8 @@ private struct DesvanAgentCard: View {
                     .monospacedDigit()
                     .fixedSize()
                 if let request, canAnswer, let left = AgentsLogic.secondsLeft(request, now: now), left > 0 {
-                    DesvanCountdown(fraction: AgentsLogic.remainingFraction(request, now: now) ?? 0, seconds: left)
+                    DesvanCountdown(fraction: AgentsLogic.remainingFraction(request, now: now) ?? 0, seconds: left,
+                                    help: destination.countdownPermissionHelp)
                 }
             }
         }
@@ -329,7 +331,7 @@ private struct DesvanAgentCard: View {
     private func buttons(expired: Bool) -> some View {
         HStack(spacing: 6) {
             if canAnswer, !expired, let request {
-                terminalButton(prominent: false)
+                focusHostButton(prominent: false)
                 Spacer(minLength: 4)
                 Button { actions.decide(request.id, .deny) } label: {
                     Text("Deny").font(Desvan.Typeface.rounded(13, weight: .semibold))
@@ -364,7 +366,7 @@ private struct DesvanAgentCard: View {
             } else {
                 note(expired: expired)
                 Spacer(minLength: 4)
-                terminalButton(prominent: true)
+                focusHostButton(prominent: true)
             }
         }
     }
@@ -381,17 +383,17 @@ private struct DesvanAgentCard: View {
             .buttonStyle(DesvanButtonStyle(kind: .quiet, height: 28))
             .help("Opens Settings › Agents, where Altillo can add its hooks to your agents")
         } else if expired {
-            Text("It's asking in the terminal now")
+            Text(verbatim: destination.askingNow)
                 .font(.system(size: 12))
                 .foregroundStyle(Desvan.Palette.paperTertiary)
         } else if session.phase == .waitingAnswer {
             VStack(alignment: .leading, spacing: 3) {
                 if session.reply == nil {
-                    Text("Answer it in the terminal")
+                    Text(verbatim: destination.answerPrompt)
                         .font(.system(size: 12))
                         .foregroundStyle(Desvan.Palette.warning)
                 } else {
-                    Text("Altillo's reply window expired. Answer in the terminal.")
+                    Text(verbatim: destination.replyWindowExpired)
                         .font(.system(size: 12))
                         .foregroundStyle(Desvan.Palette.warning)
                 }
@@ -419,29 +421,32 @@ private struct DesvanAgentCard: View {
                 }
             }
         } else if session.phase == .waitingPermission, request == nil {
-            Text("Answer it in the terminal")
+            Text(verbatim: destination.answerPrompt)
                 .font(.system(size: 12))
                 .foregroundStyle(Desvan.Palette.paperTertiary)
         }
     }
 
-    private func terminalButton(prominent: Bool) -> some View {
-        Button { actions.focus(session) } label: {
-            if prominent {
-                Label("Go to terminal", systemImage: "arrow.up.forward.app")
-                    .font(Desvan.Typeface.rounded(13, weight: .semibold))
-            } else {
-                ViewThatFits(in: .horizontal) {
-                    Label("Terminal", systemImage: "arrow.up.forward.app")
-                    Image(systemName: "arrow.up.forward.app")
+    @ViewBuilder
+    private func focusHostButton(prominent: Bool) -> some View {
+        if destination.canFocus {
+            Button { actions.focus(session) } label: {
+                if prominent {
+                    Label(destination.goButtonTitle, systemImage: "arrow.up.forward.app")
+                        .font(Desvan.Typeface.rounded(13, weight: .semibold))
+                } else {
+                    ViewThatFits(in: .horizontal) {
+                        Label(destination.compactButtonTitle, systemImage: "arrow.up.forward.app")
+                        Image(systemName: "arrow.up.forward.app")
+                    }
+                    .font(Desvan.Typeface.rounded(12.5, weight: .semibold))
                 }
-                .font(Desvan.Typeface.rounded(12.5, weight: .semibold))
             }
+            .buttonStyle(DesvanButtonStyle(kind: prominent ? .primary : .quiet, height: 28))
+            .keyboardShortcut("t", modifiers: .command)
+            .help(destination.goShortcutHelp)
+            .accessibilityLabel(destination.goButtonTitle)
         }
-        .buttonStyle(DesvanButtonStyle(kind: prominent ? .primary : .quiet, height: 28))
-        .keyboardShortcut("t", modifiers: .command)
-        .help("Go to the terminal (⌘T)")
-        .accessibilityLabel("Go to terminal")
     }
 
     // MARK: Accessibility
@@ -473,7 +478,9 @@ private struct DesvanAgentCard: View {
             }
             Button("Deny") { actions.decide(request.id, .deny) }
         }
-        Button("Go to terminal") { actions.focus(session) }
+        if destination.canFocus {
+            Button(destination.goButtonTitle) { actions.focus(session) }
+        }
     }
 }
 
@@ -482,6 +489,7 @@ private struct DesvanAgentCard: View {
 /// now. A reply that didn't get through keeps its text here, saying so, until the session moves on.
 private struct DesvanReplyField<Trailing: View>: View {
     let agentName: String
+    let destination: AgentDestination
     let channel: AgentReplyChannel
     let now: Date
     @Binding var text: String
@@ -524,7 +532,7 @@ private struct DesvanReplyField<Trailing: View>: View {
                     let total = max(expiry.timeIntervalSince(channel.openedAt), 1)
                     let left = max(expiry.timeIntervalSince(now), 0)
                     DesvanCountdown(fraction: min(max(left / total, 0), 1), seconds: left,
-                                    help: "After this, it stops and you answer in the terminal")
+                                    help: destination.countdownReplyHelp)
                 }
                 Button { submit(text) } label: {
                     Image(systemName: "arrow.up")
@@ -556,7 +564,7 @@ private struct DesvanReplyField<Trailing: View>: View {
                     }
                 }
                 if closed {
-                    Text("It stopped waiting. Answer in the terminal.")
+                    Text(verbatim: destination.stoppedWaiting)
                         .font(.system(size: 12))
                         .foregroundStyle(Desvan.Palette.warning)
                         .lineLimit(1)
@@ -587,7 +595,7 @@ private struct DesvanReplyField<Trailing: View>: View {
 private struct DesvanCountdown: View {
     let fraction: Double
     let seconds: TimeInterval
-    var help: LocalizedStringKey = "After this, it asks in the terminal instead"
+    var help: String = String(localized: "After this, it asks in the terminal instead")
 
     var body: some View {
         let urgent = seconds <= 15
@@ -706,6 +714,7 @@ private struct DesvanAgentRow: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var isOver: Bool { session.phase == .finished || session.phase == .failed }
+    private var destination: AgentDestination { AgentsLogic.destination(for: session) }
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 30)) { context in
@@ -754,7 +763,7 @@ private struct DesvanAgentRow: View {
             .accessibilityLabel(accessibilityLabel(now: context.date))
             .accessibilityActions {
                 if session.phase.needsUser { Button("Answer", action: answer) }
-                Button("Go to terminal") { actions.focus(session) }
+                if destination.canFocus { Button(destination.goButtonTitle) { actions.focus(session) } }
                 if isOver { Button("Clear") { actions.dismiss(session) } }
             }
         }
@@ -831,18 +840,18 @@ private struct DesvanAgentRow: View {
         }
     }
 
-    /// Go to terminal on hover (at narrow widths it takes the time's place); a finished or failed session can also
-    /// be cleared.
+    /// Open host app/terminal on hover (at narrow widths it takes the time's place); a finished or failed session
+    /// can also be cleared.
     @ViewBuilder
     private var trailingButtons: some View {
-        if !isCompact || isHovering {
+        if destination.canFocus, !isCompact || isHovering {
             Button { actions.focus(session) } label: {
                 Image(systemName: "arrow.up.forward.app")
                     .font(.system(size: 13.5, weight: .medium))
             }
             .buttonStyle(DesvanButtonStyle(kind: .quiet, height: 28))
-            .help("Go to the terminal")
-            .accessibilityLabel("Go to terminal")
+            .help(destination.goHelp)
+            .accessibilityLabel(destination.goButtonTitle)
             .opacity(isHovering ? 1 : 0)
             .allowsHitTesting(isHovering)
         }

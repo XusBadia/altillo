@@ -524,7 +524,7 @@ enum AssistantAgents {
         var lines = sessions.map { describe($0, now: now) }
         let waiting = sessions.count { $0.phase.needsUser }
         if waiting > 0 {
-            lines.append("The user can answer from the Agents section of the notch or in the terminal.")
+            lines.append("The user can answer from the Agents section of the notch or in the session's app or terminal.")
         }
         return lines.joined(separator: "\n")
     }
@@ -537,7 +537,9 @@ enum AssistantAgents {
                 line += "waiting for permission to use \(request.toolName) (\(request.summary))"
                 if request.isDangerous { line += ", a dangerous one" }
                 line += ", asked \(NotchFormat.ago(request.requestedAt, now: now))"
-                if AgentsLogic.isExpired(request, now: now) { line += " (it's asking in the terminal now)" }
+                if AgentsLogic.isExpired(request, now: now) {
+                    line += " (it's asking \(AgentsLogic.destination(for: session).englishLocation) now)"
+                }
             } else {
                 line += "waiting for permission, since \(NotchFormat.ago(session.lastActivity, now: now))"
             }

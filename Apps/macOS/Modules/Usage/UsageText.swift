@@ -75,8 +75,15 @@ enum UsageText {
         case .codex: "Codex"
         case .grok: "Grok CLI"
         case .gemini: "Antigravity"
+        case .cursor: "Grok Build"
+        case .muse: "Muse Code"
+        case .ollama: "Ollama"
         default: displayName
         }
+    }
+
+    static func isOwnAccount(_ id: UsageProviderID) -> Bool {
+        id == .claude || id == .codex || id == .gemini || id == .muse
     }
 
     /// One clear sentence about what went wrong, for the card and the tooltip.
@@ -85,10 +92,10 @@ enum UsageText {
         let tool = toolName(for: id, displayName: displayName)
         switch problem {
         case .notSignedIn:
-            if id == .claude || id == .codex { return String(localized: "Connect this account in Altillo Settings › Usage.") }
+            if isOwnAccount(id) { return String(localized: "Connect this account in Altillo Settings › Usage.") }
             return String(localized: "Sign in to \(tool) on this Mac and it shows up here.")
         case .sessionExpired:
-            if id == .claude || id == .codex { return String(localized: "Reconnect this account in Altillo Settings › Usage.") }
+            if isOwnAccount(id) { return String(localized: "Reconnect this account in Altillo Settings › Usage.") }
             return String(localized: "The sign-in expired. Open \(tool) once and it's back.")
         case let .rateLimited(retryAfter):
             if let retryAfter, retryAfter > now {
@@ -136,7 +143,7 @@ enum UsageText {
         if let problem = usage.problem {
             switch problem {
             case .sessionExpired:
-                if entry.id == .claude || entry.id == .codex { return String(localized: "Reconnect in Altillo") }
+                if isOwnAccount(entry.id) { return String(localized: "Reconnect in Altillo") }
                 return String(localized: "Sign-in expired: open \(toolName(for: entry.id, displayName: entry.displayName)) once")
             case .notSignedIn:
                 return String(localized: "Not signed in on this Mac")
@@ -159,13 +166,15 @@ extension UsageText {
         switch id.rawValue {
         case "claude": String(localized: "Connect Claude in Altillo")
         case "codex": String(localized: "Connect Codex in Altillo")
-        case "cursor": String(localized: "Sign in to Cursor on this Mac")
+        case "cursor": String(localized: "Sign in to Grok Build on this Mac")
         case "copilot": String(localized: "Sign in to GitHub Copilot in your editor, or run `gh auth login`")
-        case "gemini": String(localized: "Open Antigravity or sign in with `agy` on this Mac")
+        case "gemini": String(localized: "Install Antigravity CLI (`agy` 1.5.22+) and connect in Altillo")
         case "grok": String(localized: "Sign in to the Grok CLI on this Mac (run `grok login`)")
         case "zai": String(localized: "Add a Z.ai API key to `~/.config/zai/key.json`")
         case "devin": String(localized: "Sign in to Devin on this Mac (run `devin auth login` or open the app)")
         case "opencode": String(localized: "Sign in to OpenCode Go in OpenCode on this Mac")
+        case "muse": String(localized: "Connect Muse Code in Altillo")
+        case "ollama": String(localized: "Add an Ollama API key to `~/.config/ollama/key.json`")
         default: fallback
         }
     }

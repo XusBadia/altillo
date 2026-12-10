@@ -273,21 +273,33 @@ enum DevinUsageMapper {
         let hideDaily = planInfo["hideDailyQuota"] as? Bool == true
 
         var windows: [UsageWindow] = []
-        let weekly = UsageParsing.number(planStatus["weeklyQuotaRemainingPercent"])
+        guard let weekly = quota(planStatus, remaining: "weeklyQuotaRemainingPercent", reset: "weeklyQuotaResetAtUnix"),
+              let daily = quota(planStatus, remaining: "dailyQuotaRemainingPercent", reset: "dailyQuotaResetAtUnix")
+        else { return nil }
         if let weekly {
-            windows.append(UsageWindow(id: "weekly", kind: .weekly, label: "Week", used: used(remaining: weekly),
-                                       resetsAt: UsageParsing.date(planStatus["weeklyQuotaResetAtUnix"]),
-                                       duration: weekDuration))
+            windows.append(UsageWindow(id: "weekly", kind: .weekly, label: "Week", used: used(remaining: weekly.remaining),
+                                       resetsAt: weekly.resetsAt, duration: weekDuration))
         }
         // A hidden daily quota is only shown when it's the only number there is.
-        if let daily = UsageParsing.number(planStatus["dailyQuotaRemainingPercent"]), !hideDaily || weekly == nil {
-            windows.append(UsageWindow(id: "daily", kind: .other, label: "Day", used: used(remaining: daily),
-                                       resetsAt: UsageParsing.date(planStatus["dailyQuotaResetAtUnix"]),
-                                       duration: dayDuration))
+        if let daily, !hideDaily || weekly == nil {
+            windows.append(UsageWindow(id: "daily", kind: .other, label: "Day", used: used(remaining: daily.remaining),
+                                       resetsAt: daily.resetsAt, duration: dayDuration))
         }
 
         guard !windows.isEmpty else { return nil }
         return Mapped(plan: UsageParsing.string(planInfo["planName"]), windows: windows.sortedForDisplay())
+    }
+
+    /// Proto3 JSON omits a zero remaining share, so a window with a reset timestamp and no remaining field has 0 %
+    /// left (100 % used). A present but non-numeric remaining field fails parsing (`nil` outer optional).
+    private static func quota(_ planStatus: [String: Any], remaining key: String, reset resetKey: String)
+        -> ((remaining: Double, resetsAt: Date?)?)? {
+        let resetsAt = UsageParsing.date(planStatus[resetKey])
+        guard let raw = planStatus[key], !(raw is NSNull) else {
+            return .some(resetsAt.map { (remaining: 0, resetsAt: $0) })
+        }
+        guard let remaining = UsageParsing.number(raw) else { return nil }
+        return .some((remaining: remaining, resetsAt: resetsAt))
     }
 
     private static func used(remaining: Double) -> Double {

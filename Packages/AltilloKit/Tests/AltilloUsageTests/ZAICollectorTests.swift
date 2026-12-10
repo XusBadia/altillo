@@ -115,6 +115,12 @@ struct ZAICollectorTests {
         #expect(rejected.problem == .sessionExpired)
         #expect(rejected.windows == previous.windows)
 
+        let rejectedInBody = await collector([("quota/limit",
+                                               .response(status: 200, body: #"{"code":401,"msg":"Invalid token","success":false}"#))]).0
+            .fetch(previous: previous, now: referenceNow)
+        #expect(rejectedInBody.problem == .sessionExpired)
+        #expect(rejectedInBody.windows == previous.windows)
+
         let limited = await collector([("quota/limit", .response(status: 429, body: ""))]).0
             .fetch(previous: nil, now: referenceNow)
         #expect(limited.problem == .rateLimited(retryAfter: referenceNow.addingTimeInterval(300)))

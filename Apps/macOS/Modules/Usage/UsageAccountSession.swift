@@ -28,7 +28,7 @@ struct UsageAccountRecord: Codable, Equatable, Sendable {
 
 enum UsageAccountFailure: Error, Equatable, LocalizedError {
     case cancelled, timedOut, unsupported, operationInProgress, storage, invalidResponse, sessionExpired, unavailable
-    case callbackPortBusy
+    case callbackPortBusy, cliNotInstalled, invalidCode
     case temporary(Int)
 
     var errorDescription: String? {
@@ -42,9 +42,19 @@ enum UsageAccountFailure: Error, Equatable, LocalizedError {
         case .sessionExpired: return String(localized: "Reconnect this account in Altillo Settings.")
         case .unavailable: return String(localized: "The provider could not be reached. Try again later.")
         case .callbackPortBusy: return String(localized: "Port 1455 is in use. Finish the other Codex sign-in and try again.")
+        case .cliNotInstalled: return String(localized: "Install Antigravity CLI (agy) 1.5.22 or later, then try again.")
+        case .invalidCode: return String(localized: "Paste the code shown in your browser and try again.")
         case .temporary(let status): return String(localized: "The provider is temporarily unavailable (HTTP \(status)). Try again later.")
         }
     }
+}
+
+/// Interactive sign-in prompt shown inline in Settings › Usage for flows that need user action beyond a loopback callback.
+enum UsageAccountPrompt: Equatable, Sendable {
+    /// Antigravity CLI: open Google sign-in and paste the code into Altillo.
+    case pastedCode(url: URL)
+    /// Meta / Muse Code: open the verification page and confirm the short code.
+    case deviceCode(code: String, url: URL)
 }
 
 protocol UsageAccountVault: Sendable {
@@ -73,8 +83,19 @@ struct UsageAccountKeychain: UsageAccountVault {
         if status == errSecItemNotFound { return nil }
         guard status == errSecSuccess, let data = result as? Data, data.count <= 128 * 1024,
               let record = try? JSONDecoder().decode(UsageAccountRecord.self, from: data),
-              record.version == 1, record.provider == provider, !record.accessToken.isEmpty,
-              !record.refreshToken.isEmpty, !record.remoteID.isEmpty else { throw UsageAccountFailure.storage }
+              record.version == 1, record.provider == provider, !record.remoteID.isEmpty else {
+            throw UsageAccountFailure.storage
+        }
+        // OAuth providers (Claude, Codex) require both tokens; Antigravity stores its profile UUID in `remoteID`;
+        // Muse Code stores its device-code token in `accessToken` with no refresh token.
+        switch provider {
+        case .gemini:
+            guard UUID(uuidString: record.remoteID) != nil else { throw UsageAccountFailure.storage }
+        case .muse:
+            guard !record.accessToken.isEmpty else { throw UsageAccountFailure.storage }
+        default:
+            guard !record.accessToken.isEmpty, !record.refreshToken.isEmpty else { throw UsageAccountFailure.storage }
+        }
         return record
     }
     func save(_ record: UsageAccountRecord) throws {
@@ -121,8 +142,10 @@ final class UsageAccountOperationGate: @unchecked Sendable {
 
 actor UsageAccountSession {
     static let shared = UsageAccountSession()
+    static let supportedProviders: [UsageProviderID] = [.claude, .codex, .gemini, .muse]
     private let vault: any UsageAccountVault
     private let transport: any HTTPTransport
+    private let antigravityCLI: AntigravityCLI
     private let beforeInstall: (@Sendable () async -> Void)?
     private let afterInstall: (@Sendable () async -> Void)?
     private var generations: [UsageProviderID: UUID] = [:]
@@ -133,19 +156,28 @@ actor UsageAccountSession {
 
     init(vault: any UsageAccountVault = UsageAccountKeychain(),
          transport: any HTTPTransport = UsageAccountHTTPTransport(),
+         antigravityCLI: AntigravityCLI = AntigravityCLI(),
          beforeInstall: (@Sendable () async -> Void)? = nil,
          afterInstall: (@Sendable () async -> Void)? = nil) {
         self.vault = vault
         self.transport = transport
+        self.antigravityCLI = antigravityCLI
         self.beforeInstall = beforeInstall
         self.afterInstall = afterInstall
     }
 
     func summaries() throws -> [UsageProviderID: UsageAccountSummary] {
         var result: [UsageProviderID: UsageAccountSummary] = [:]
-        for provider: UsageProviderID in [.claude, .codex] {
-            if let record = try pendingPersistence[provider] ?? vault.read(provider) { result[provider] = record.summary }
+        var activeAntigravityProfiles: Set<UUID> = []
+        for provider in Self.supportedProviders {
+            if let record = try pendingPersistence[provider] ?? vault.read(provider) {
+                result[provider] = record.summary
+                if provider == .gemini, let profile = UUID(uuidString: record.remoteID) {
+                    activeAntigravityProfiles.insert(profile)
+                }
+            }
         }
+        antigravityCLI.recoverInterruptedSignIns(activeProfileIDs: activeAntigravityProfiles)
         return result
     }
     func hasAccount(_ provider: UsageProviderID) -> Bool {
@@ -154,11 +186,20 @@ actor UsageAccountSession {
         catch { return true } // Fetch exposes Keychain denial; do not disguise it as an unconfigured provider.
     }
     func install(_ record: UsageAccountRecord, operation: UsageAccountOperationGate = UsageAccountOperationGate()) async throws {
-        guard [.claude, .codex].contains(record.provider) else { throw UsageAccountFailure.unsupported }
+        guard Self.supportedProviders.contains(record.provider) else { throw UsageAccountFailure.unsupported }
+        let previousAntigravityProfile: UUID? = record.provider == .gemini
+            ? (try? vault.read(.gemini)).flatMap { UUID(uuidString: $0.remoteID) }
+            : nil
         if let beforeInstall { await beforeInstall() }
         try Task.checkCancellation()
         try operation.commit {
             try vault.save(record)
+            if record.provider == .gemini, let id = UUID(uuidString: record.remoteID) {
+                try? antigravityCLI.accept(id)
+                if let old = previousAntigravityProfile, old != id {
+                    try? antigravityCLI.remove(profile: old)
+                }
+            }
             invalidate(record.provider)
             pendingPersistence.removeValue(forKey: record.provider)
             terminal.remove(record.provider)
@@ -166,9 +207,13 @@ actor UsageAccountSession {
         if let afterInstall { await afterInstall() }
     }
     func disconnect(_ provider: UsageProviderID) throws {
+        let oldAntigravityProfile: UUID? = provider == .gemini
+            ? (try? vault.read(.gemini)).flatMap { UUID(uuidString: $0.remoteID) }
+            : nil
         // Invalidate before touching storage so an in-flight refresh cannot restore a removed account.
         invalidate(provider)
         try vault.remove(provider)
+        if let oldAntigravityProfile { try? antigravityCLI.remove(profile: oldAntigravityProfile) }
         pendingPersistence.removeValue(forKey: provider)
         terminal.remove(provider)
     }
@@ -186,6 +231,20 @@ actor UsageAccountSession {
     func codexAuth(now: Date, forceRefresh: Bool = false) async throws -> CodexAuth? {
         guard let record = try await credential(.codex, now: now, forceRefresh: forceRefresh) else { return nil }
         return CodexAuth(accessToken: record.accessToken, accountID: record.accountID)
+    }
+    func antigravityProfileID() throws -> UUID? {
+        let record: UsageAccountRecord?
+        do { record = try vault.read(.gemini) }
+        catch { throw UsageAuthorizationError.accessDenied }
+        guard let record else { return nil }
+        guard let id = UUID(uuidString: record.remoteID) else { throw UsageAuthorizationError.sessionExpired }
+        return id
+    }
+    func museToken() throws -> String? {
+        let record: UsageAccountRecord?
+        do { record = try vault.read(.muse) }
+        catch { throw UsageAuthorizationError.accessDenied }
+        return record?.accessToken
     }
 
     private func credential(_ provider: UsageProviderID, now: Date, forceRefresh: Bool) async throws -> UsageAccountRecord? {
@@ -230,12 +289,14 @@ actor UsageAccountSession {
     static let shared = UsageAccountManager()
     private(set) var accounts: [UsageProviderID: UsageAccountSummary] = [:]
     private(set) var connecting: UsageProviderID?
+    private(set) var prompt: UsageAccountPrompt?
     private(set) var errorMessage: String?
     @ObservationIgnored var onAccountChanged: (UsageProviderID) -> Void = { _ in }
     @ObservationIgnored private let session: UsageAccountSession
     @ObservationIgnored private let oauth: any UsageAccountAuthorizing
     @ObservationIgnored private var operation: UUID?
     @ObservationIgnored private var operationGate: UsageAccountOperationGate?
+    @ObservationIgnored private var codeContinuation: AsyncStream<String>.Continuation?
 
     init(session: UsageAccountSession = .shared, oauth: (any UsageAccountAuthorizing)? = nil) {
         self.session = session
@@ -245,6 +306,9 @@ actor UsageAccountSession {
         do { accounts = try await session.summaries() }
         catch { errorMessage = UsageAccountFailure.storage.localizedDescription }
     }
+    func submitPastedCode(_ code: String) {
+        codeContinuation?.yield(code)
+    }
     func connect(_ provider: UsageProviderID) async {
         guard connecting == nil else { return }
         let id = UUID()
@@ -252,10 +316,27 @@ actor UsageAccountSession {
         let gate = UsageAccountOperationGate()
         operationGate = gate
         connecting = provider
+        prompt = nil
         errorMessage = nil
-        defer { if operation == id { connecting = nil; operation = nil; operationGate = nil } }
+        let (codeStream, continuation) = AsyncStream.makeStream(of: String.self)
+        codeContinuation = continuation
+        defer {
+            continuation.finish()
+            if operation == id {
+                connecting = nil
+                prompt = nil
+                operation = nil
+                operationGate = nil
+                codeContinuation = nil
+            }
+        }
         do {
-            let record = try await oauth.authorize(provider)
+            let record = try await oauth.authorize(provider, onPrompt: { [weak self] next in
+                Task { @MainActor [weak self] in
+                    guard self?.operation == id else { return }
+                    self?.prompt = next
+                }
+            }, pastedCode: codeStream)
             try Task.checkCancellation()
             guard operation == id else { throw CancellationError() }
             try await session.install(record, operation: gate)
@@ -277,6 +358,7 @@ actor UsageAccountSession {
             operation = nil
             operationGate = nil
             connecting = nil
+            prompt = nil
         }
         do {
             try await session.disconnect(provider)
@@ -292,9 +374,12 @@ actor UsageAccountSession {
     }
     func cancel() {
         guard operationGate?.cancel() != false else { return }
+        codeContinuation?.finish()
+        codeContinuation = nil
         operationGate = nil
         operation = nil
         connecting = nil
+        prompt = nil
         oauth.cancel()
     }
 }

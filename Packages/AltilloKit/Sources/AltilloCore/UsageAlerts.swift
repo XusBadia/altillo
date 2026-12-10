@@ -77,9 +77,10 @@ public struct UsageAlertState: Hashable, Codable, Sendable {
 /// Pure alert logic. Rules:
 /// - The first observation of a window is a baseline: recorded, never fired (no alert storm at launch).
 /// - Each threshold and "limit reached" fire at most once per window.
-/// - A new window is detected when `resetsAt` moves later by more than 1 s (providers jitter by milliseconds), when
-///   usage drops by at least 0.5, or when the previous reset time has passed and the provider reports none yet
-///   (Claude's session before the next first message). It re-arms everything and may fire `refilled`.
+/// - A new window is detected when the previous reset time has passed (`old <= now`) and `resetsAt` moves later by
+///   more than 1 s (providers jitter by milliseconds, and rolling windows shift `resetsAt` forward before the old
+///   window expires), when usage drops by at least 0.5, or when the previous reset time has passed and the provider
+///   reports none yet (Claude's session before the next first message). It re-arms everything and may fire `refilled`.
 /// - A reading that jumps across several thresholds fires only the highest; reaching 100 % fires `limitReached`
 ///   instead of any threshold.
 /// - Providers with a `problem` keep their previous observations untouched: their numbers aren't fresh.
@@ -157,7 +158,7 @@ public enum UsageAlertEvaluator {
 
     static func isNewWindow(_ window: UsageWindow, previous: UsageAlertState.Observation, now: Date) -> Bool {
         if let current = window.resetsAt, let old = previous.resetsAt,
-           current.timeIntervalSince(old) > resetJitterTolerance {
+           old <= now, current.timeIntervalSince(old) > resetJitterTolerance {
             return true
         }
         if previous.used - window.used >= inferredResetDrop { return true }

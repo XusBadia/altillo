@@ -291,7 +291,7 @@ struct SettingsAgentsGroup: View {
                     .controlSize(.small)
                     .fixedSize()
                 }
-                Text("Altillo never approves anything on its own. If Altillo is closed or you don't answer in time, the agent asks in the terminal as usual.")
+                Text("Altillo never approves anything on its own. If Altillo is closed or you don't answer in time, the agent asks in its app or terminal as usual.")
                     .settingsHint()
             }
             .padding(.horizontal, 2)
@@ -337,7 +337,7 @@ struct SettingsAgentsGroup: View {
             Text("Let me reply from the notch")
                 .font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(Desvan.Palette.paperSecondary)
-            Text("When it finishes a turn and you're not looking at its terminal, the agent waits up to \(Self.waitTitle(settings.agentPermissionWait)) for your reply before it stops. Switching to the terminal lets it stop at once, so you can type there. On by default for new Claude Code and Codex installs.")
+            Text("When a terminal session finishes a turn and you're not looking at it, the agent waits up to \(Self.waitTitle(settings.agentPermissionWait)) for your reply before it stops. Switching back to the terminal lets it stop at once, so you can type there. App sessions (like T3 Code or Cursor) aren't held up. On by default for new Claude Code and Codex installs.")
                 .settingsHint()
         }
         .accessibilityElement(children: .combine)
@@ -620,7 +620,7 @@ private struct SettingsAgentHookRow: View {
             notes.append(String(localized: "Codex runs new or changed hooks only once you trust them: in Codex, type /hooks and trust Altillo's."))
         }
         if !report.target.answersPermissions, report.status != .agentNotFound {
-            notes.append(String(localized: "Altillo shows when it asks for permission, but you answer in the terminal: its hooks can't answer for you."))
+            notes.append(String(localized: "Altillo shows when it asks for permission, but you answer in its app or terminal: its hooks can't answer for you."))
         }
         return notes
     }

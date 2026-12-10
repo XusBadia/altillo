@@ -22,13 +22,12 @@ struct ClaudeMapperTests {
         #expect(mapped.windows[2].used == 0.1)
     }
 
-    @Test func nullSessionMeansNotStartedAndEpochResets() throws {
+    @Test func nullSessionIsOmittedAndEpochResetsWork() throws {
+        // Ultra plans return five_hour: null because they have no 5-hour limit.
         let mapped = try #require(ClaudeUsageMapper.map(Data(Fixtures.claudeUsageNoSession.utf8)))
-        #expect(mapped.windows.map(\.id) == ["session", "weekly", "weekly-sonnet"])
-        #expect(mapped.windows[0].used == 0)
-        #expect(mapped.windows[0].resetsAt == nil)
-        #expect(mapped.windows[1].resetsAt == Date(timeIntervalSince1970: 1_790_650_800))
-        #expect(mapped.windows[2].resetsAt == Date(timeIntervalSince1970: 1_790_650_800)) // milliseconds
+        #expect(mapped.windows.map(\.id) == ["weekly", "weekly-sonnet"])
+        #expect(mapped.windows[0].resetsAt == Date(timeIntervalSince1970: 1_790_650_800))
+        #expect(mapped.windows[1].resetsAt == Date(timeIntervalSince1970: 1_790_650_800)) // milliseconds
     }
 
     @Test func missingResetMeansNotStarted() throws {

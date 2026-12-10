@@ -189,10 +189,6 @@ enum ClaudeUsageMapper {
         if let session = window(body["five_hour"], id: "session", kind: .session, label: "Session",
                                 duration: sessionDuration) {
             windows.append(session)
-        } else if body["five_hour"] is NSNull {
-            // Null session: none started yet (no message in the last five hours).
-            windows.append(UsageWindow(id: "session", kind: .session, label: "Session", used: 0, resetsAt: nil,
-                                       duration: sessionDuration))
         }
         if let week = window(body["seven_day"], id: "weekly", kind: .weekly, label: "Week", duration: weekDuration) {
             windows.append(week)

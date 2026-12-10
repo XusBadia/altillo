@@ -38,6 +38,19 @@ struct OpenCodeMapperTests {
         #expect(OpenCodeUsageMapper.map(Data(#"{"rolling":{"percent":1}}"#.utf8)) == nil)
     }
 
+    @Test func dropsPlaceholderResetOnIdleRollingSession() throws {
+        let now = iso("2026-07-12T08:30:00Z")
+        let payload = """
+        {"usage":{
+          "rolling":{"status":"ok","percent":0,"resetsAt":"2026-07-12T13:30:01Z"},
+          "weekly":{"status":"ok","percent":0,"resetsAt":"2026-07-19T08:30:00Z"}}}
+        """
+        let windows = try #require(OpenCodeUsageMapper.map(Data(payload.utf8), capturedAt: now))
+        #expect(windows.map(\.id) == ["session", "weekly"])
+        #expect(windows[0].resetsAt == nil) // rolling 5h placeholder dropped
+        #expect(windows[1].resetsAt != nil) // weekly calendar reset kept
+    }
+
     @Test func readsErrorTypes() {
         #expect(OpenCodeUsageMapper.errorType(Data(OpenCodeFixtures.entitlementError.utf8)) == "EntitlementError")
         #expect(OpenCodeUsageMapper.errorType(Data(OpenCodeFixtures.authError.utf8)) == "AuthError")

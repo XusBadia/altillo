@@ -66,6 +66,32 @@ struct UsageStoreTests {
         #expect(UUID(uuidString: store.deviceID) != nil)
     }
 
+    @Test func manualOnlyProvidersSkipAutomaticRefreshesButRunOnManualRefresh() async {
+        let clock = FakeUsageClock(now: start)
+        let claude = ScriptedCollector(.claude, "Claude") { _, now in .sample(.claude, used: 0.4, at: now) }
+        let antigravity = ManualOnlyCollector(.gemini, "Antigravity") { _, now in .sample(.gemini, used: 0.25, at: now) }
+        let store = makeStore([claude, antigravity], clock: clock)
+
+        // Automatic refresh reads Claude, skips Antigravity, yet keeps Antigravity available.
+        await store.refresh(trigger: .automatic)
+        #expect(claude.calls == 1)
+        #expect(antigravity.calls == 0)
+        #expect(store.entries.first { $0.id == .gemini }?.isAvailable == true)
+
+        // Manual refresh reads both.
+        await store.refresh(trigger: .manual)
+        #expect(claude.calls == 2)
+        #expect(antigravity.calls == 1)
+        #expect(store.providers.map(\.id) == [.claude, .gemini])
+
+        // A later automatic refresh preserves Antigravity's last manual reading without calling it again.
+        clock.advance(by: 20 * 60)
+        await store.refresh(trigger: .automatic)
+        #expect(claude.calls == 3)
+        #expect(antigravity.calls == 1)
+        #expect(store.providers.first { $0.id == .gemini }?.session?.used == 0.25)
+    }
+
     @Test func aProviderSignedOutSinceTheLastRefreshLeavesTheNotch() async {
         let clock = FakeUsageClock(now: start)
         let claude = ScriptedCollector(.claude, "Claude") { _, now in .sample(.claude, used: 0.4, at: now) }
@@ -960,6 +986,28 @@ private struct BareCollector: UsageCollector {
     func isAvailable() async -> Bool { false }
     func fetch(previous: ProviderUsage?, now: Date) async -> ProviderUsage {
         ProviderUsage(id: providerID, displayName: displayName, plan: nil, windows: [], fetchedAt: now)
+    }
+}
+
+private final class ManualOnlyCollector: UsageCollector, @unchecked Sendable {
+    let providerID: UsageProviderID
+    let displayName: String
+    var refreshesManuallyOnly: Bool { true }
+    private let lock = NSLock()
+    private var count = 0
+    private let response: @Sendable (ProviderUsage?, Date) -> ProviderUsage
+
+    init(_ id: UsageProviderID, _ name: String, response: @escaping @Sendable (ProviderUsage?, Date) -> ProviderUsage) {
+        providerID = id
+        displayName = name
+        self.response = response
+    }
+
+    var calls: Int { lock.withLock { count } }
+    func isAvailable() async -> Bool { true }
+    func fetch(previous: ProviderUsage?, now: Date) async -> ProviderUsage {
+        lock.withLock { count += 1 }
+        return response(previous, now)
     }
 }
 

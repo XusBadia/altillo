@@ -46,6 +46,8 @@ final class UsageStore {
     private(set) var entries: [Entry] = []
     /// Latest reading per provider (kept across failures).
     private(set) var readings: [UsageProviderID: ProviderUsage] = [:]
+    /// Providers that only refresh on explicit user action (e.g. Antigravity CLI).
+    private(set) var manualOnlyProviders: Set<UsageProviderID> = []
     private(set) var isRefreshing = false
     /// The last time a batch finished (successfully or not).
     private(set) var lastAttempt: Date?
@@ -114,7 +116,10 @@ final class UsageStore {
         }
         self.defaults = defaults
         self.timeout = timeout
+        self.manualOnlyProviders = Set(self.collectors().filter(\.refreshesManuallyOnly).map(\.providerID))
     }
+
+    func isManualOnly(_ id: UsageProviderID) -> Bool { manualOnlyProviders.contains(id) }
 
     // MARK: What the notch shows
 
@@ -155,11 +160,15 @@ final class UsageStore {
     /// Settings' "Not set up on this Mac" list, each with how to set it up.
     var notSetUpEntries: [Entry] { entries.filter { !$0.isAvailable } }
 
-    /// How old the numbers on screen are (the oldest of them). The refresh in flight is `isRefreshing`.
+    /// How old the numbers on screen are (the oldest automatic provider's). The refresh in flight is `isRefreshing`.
     func freshness(now: Date = .now) -> Freshness {
         let dated = providers.filter { !$0.windows.isEmpty }
+        let automatic = dated.filter { !manualOnlyProviders.contains($0.id) }
+        if let oldest = automatic.map(\.fetchedAt).min() {
+            return now.timeIntervalSince(oldest) > Self.staleAfter ? .stale(since: oldest) : .upToDate(since: oldest)
+        }
         guard let oldest = dated.map(\.fetchedAt).min() else { return .nothing }
-        return now.timeIntervalSince(oldest) > Self.staleAfter ? .stale(since: oldest) : .upToDate(since: oldest)
+        return .upToDate(since: oldest)
     }
 
     // MARK: Lifecycle
@@ -183,7 +192,7 @@ final class UsageStore {
             }
         }
         observeWorkspace()
-        if isActive { schedule(after: .zero) }
+        if isActive { schedule(after: .zero, trigger: .automatic) }
     }
 
     func stop() {
@@ -217,37 +226,47 @@ final class UsageStore {
         guard isStarted, isActive, !isAsleep, hasChecked else { return }
         let missing = entries.contains { entry in
             settings.isUsageProviderEnabled(entry.id) && entry.isAvailable && readings[entry.id] == nil
+                && !manualOnlyProviders.contains(entry.id)
         }
-        if missing { refreshNow() }
+        if missing { schedule(after: .zero, trigger: .automatic) }
     }
 
-    /// The refresh button, and anything else that wants numbers now. Restarts the 5-minute rhythm from here.
+    /// Explicit user refresh ("Check Again", "Try again", sign-in): reads every provider including manual-only ones,
+    /// then resumes the 5-minute automatic rhythm.
     func refreshNow() {
         guard isActive, !isAsleep else { return }
-        schedule(after: .zero)
+        schedule(after: .zero, trigger: .manual)
     }
 
-    /// The usage section appeared: numbers older than `age` are worth refreshing.
+    /// The usage section appeared: automatic providers older than `age` are worth refreshing.
     func refreshIfOlder(than age: TimeInterval = 60) {
-        guard let lastAttempt else { return refreshNow() }
-        if clock.now.timeIntervalSince(lastAttempt) > age { refreshNow() }
+        guard isActive, !isAsleep else { return }
+        guard let lastAttempt else { return schedule(after: .zero, trigger: .automatic) }
+        if clock.now.timeIntervalSince(lastAttempt) > age { schedule(after: .zero, trigger: .automatic) }
+    }
+
+    enum RefreshTrigger: Sendable {
+        case automatic
+        case manual
     }
 
     // MARK: Scheduling
 
-    /// One task: wait `delay`, refresh, then every `refreshInterval` until cancelled.
-    private func schedule(after delay: Duration) {
+    /// One task: wait `delay`, refresh with `trigger`, then every `refreshInterval` automatically until cancelled.
+    private func schedule(after delay: Duration, trigger: RefreshTrigger = .automatic) {
         loop?.cancel()
         let clock = self.clock
         loop = Task { [weak self] in
             var wait = delay
+            var nextTrigger = trigger
             while !Task.isCancelled {
                 if wait > .zero {
                     do { try await clock.sleep(for: wait) } catch { return }
                 }
                 guard !Task.isCancelled, let self else { return }
-                await self.refresh()
+                await self.refresh(trigger: nextTrigger)
                 wait = Self.refreshInterval
+                nextTrigger = .automatic
             }
         }
     }
@@ -304,27 +323,28 @@ final class UsageStore {
 
     /// One batch: every collector in parallel, then the snapshot, the publishers and the alerts. A second call while
     /// one runs waits for it instead of starting another.
-    func refresh() async {
+    func refresh(trigger: RefreshTrigger = .manual) async {
         if let inFlight { return await inFlight.value }
-        let task = Task { await self.performRefresh() }
+        let task = Task { await self.performRefresh(trigger: trigger) }
         inFlight = task
         await task.value
         if !task.isCancelled { inFlight = nil }
     }
 
-    private func performRefresh() async {
+    private func performRefresh(trigger: RefreshTrigger) async {
         let generation = accountGeneration
         isRefreshing = true
         defer { if generation == accountGeneration { isRefreshing = false } }
         let now = clock.now
         let collectors = self.collectors()
+        manualOnlyProviders = Set(collectors.filter(\.refreshesManuallyOnly).map(\.providerID))
         let previous = readings
         let disabled = settings.usageDisabledProviders
         let timeout = self.timeout
         let clock = self.clock
 
         // Every collector, in parallel. Availability is checked for every one (Settings shows it); only the ones
-        // switched on are read.
+        // switched on are read, and manual-only providers skip automatic background refreshes.
         let results: [(index: Int, entry: Entry)] = await withTaskGroup(of: (Int, Entry).self) { group in
             for (index, collector) in collectors.enumerated() {
                 let id = collector.providerID
@@ -332,9 +352,10 @@ final class UsageStore {
                 let hint = collector.setupHint
                 let last = previous[id]
                 let wanted = !disabled.contains(id)
+                let skipAutomatic = trigger == .automatic && collector.refreshesManuallyOnly
                 group.addTask {
                     let available = await collector.isAvailable()
-                    guard available, wanted else {
+                    guard available, wanted, !skipAutomatic else {
                         return (index, Entry(id: id, displayName: name, isAvailable: available, setupHint: hint,
                                              usage: last))
                     }

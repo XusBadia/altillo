@@ -51,6 +51,19 @@ struct DevinMapperTests {
         #expect(fallback.plan == nil)
     }
 
+    @Test func omittedZeroRemainingWithResetCountsAsFullyUsed() throws {
+        // Proto3 JSON omits zero-valued remaining percent fields when a quota is exhausted.
+        let exhausted = #"{"userStatus":{"planStatus":{"planInfo":{"planName":"Max"},"weeklyQuotaResetAtUnix":"1774166400"}}}"#
+        let mapped = try #require(DevinUsageMapper.map(Data(exhausted.utf8)))
+        #expect(mapped.windows.map(\.id) == ["weekly"])
+        #expect(mapped.windows[0].used == 1)
+        #expect(mapped.windows[0].resetsAt == Date(timeIntervalSince1970: 1_774_166_400))
+
+        // Present but non-numeric remaining field is still rejected.
+        let malformed = #"{"userStatus":{"planStatus":{"weeklyQuotaRemainingPercent":"bad","weeklyQuotaResetAtUnix":"1774166400"}}}"#
+        #expect(DevinUsageMapper.map(Data(malformed.utf8)) == nil)
+    }
+
     @Test func balanceOnlyAndEmptyStatusHaveNoQuotas() throws {
         let zero = #"{"userStatus":{"planStatus":{"overageBalanceMicros":"0"}}}"#
         #expect(DevinUsageMapper.map(Data(zero.utf8)) == nil)

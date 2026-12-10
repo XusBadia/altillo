@@ -138,11 +138,12 @@ enum AssistantAgentReply {
             let projects = candidates.map(\.project).joined(separator: ", ")
             return Result(answer: String(localized: "There's more than one \(name) session (\(projects)). Say which one: “tell \(name) in \(candidates[0].project) to …”."))
         }
+        let destination = AgentsLogic.destination(for: session)
         guard session.reply != nil else {
-            return Result(answer: String(localized: "\(name) isn't waiting for a reply right now, so nothing was sent. You can answer it in its terminal."))
+            return Result(answer: String(localized: "\(name) isn't waiting for a reply right now, so nothing was sent. \(destination.answerPrompt)."))
         }
         guard send(request.message, session) else {
-            return Result(answer: String(localized: "\(name) in \(session.project) stopped waiting before I could send it. Answer it in its terminal."))
+            return Result(answer: String(localized: "\(name) in \(session.project) stopped waiting before I could send it. \(destination.answerPrompt)."))
         }
         return Result(
             answer: String(localized: "Sent to \(session.agent.name) in \(session.project): “\(request.message)”"),

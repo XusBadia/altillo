@@ -203,7 +203,11 @@ public struct CodexCollector: UsageCollector {
         default:
             return failure(.unreachable("HTTP \(response.statusCode)"), detail: nil, previous: previous, now: now)
         }
-        guard let mapped = CodexUsageMapper.mapWham(data, now: now) else {
+        guard let mapped = CodexUsageMapper.mapWham(
+            data, now: now,
+            headerPrimaryPercent: response.header("x-codex-primary-used-percent").flatMap(Double.init),
+            headerSecondaryPercent: response.header("x-codex-secondary-used-percent").flatMap(Double.init)
+        ) else {
             return failure(.unexpectedResponse("Codex usage response changed shape"), detail: nil,
                            previous: previous, now: now)
         }
@@ -281,9 +285,12 @@ enum CodexUsageMapper {
 
     // MARK: wham
 
-    static func mapWham(_ data: Data, now: Date) -> Mapped? {
+    static func mapWham(_ data: Data, now: Date, headerPrimaryPercent: Double? = nil,
+                        headerSecondaryPercent: Double? = nil) -> Mapped? {
         guard let body = UsageParsing.object(data) else { return nil }
-        var windows = whamWindows(body["rate_limit"], limitID: defaultLimitID, name: "Codex", now: now)
+        var windows = whamWindows(body["rate_limit"], limitID: defaultLimitID, name: "Codex", now: now,
+                                  headerPrimaryPercent: headerPrimaryPercent,
+                                  headerSecondaryPercent: headerSecondaryPercent)
         for entry in (body["additional_rate_limits"] as? [Any]) ?? [] {
             guard let object = entry as? [String: Any] else { continue }
             let name = UsageParsing.string(object["limit_name"]) ?? UsageParsing.string(object["metered_feature"])
@@ -295,15 +302,19 @@ enum CodexUsageMapper {
         return Mapped(plan: planName(body["plan_type"]), windows: dedupe(windows).sortedForDisplay())
     }
 
-    private static func whamWindows(_ value: Any?, limitID: String, name: String, now: Date) -> [UsageWindow] {
-        guard let rateLimit = value as? [String: Any] else { return [] }
+    private static func whamWindows(_ value: Any?, limitID: String, name: String, now: Date,
+                                    headerPrimaryPercent: Double? = nil,
+                                    headerSecondaryPercent: Double? = nil) -> [UsageWindow] {
+        let rateLimit = value as? [String: Any]
+        guard rateLimit != nil || headerPrimaryPercent != nil || headerSecondaryPercent != nil else { return [] }
         var windows: [UsageWindow] = []
-        for (key, slot) in [("primary_window", Slot.primary), ("secondary_window", Slot.secondary)] {
-            guard let raw = rateLimit[key] as? [String: Any],
-                  let percent = UsageParsing.number(raw["used_percent"]) else { continue }
-            let seconds = UsageParsing.number(raw["limit_window_seconds"])
-            var resetsAt = UsageParsing.date(raw["reset_at"])
-            if resetsAt == nil, let after = UsageParsing.number(raw["reset_after_seconds"]) {
+        for (key, slot, fallback) in [("primary_window", Slot.primary, headerPrimaryPercent),
+                                      ("secondary_window", Slot.secondary, headerSecondaryPercent)] {
+            let raw = rateLimit?[key] as? [String: Any]
+            guard let percent = raw.flatMap({ UsageParsing.number($0["used_percent"]) }) ?? fallback else { continue }
+            let seconds = raw.flatMap { UsageParsing.number($0["limit_window_seconds"]) }
+            var resetsAt = raw.flatMap { UsageParsing.date($0["reset_at"]) }
+            if resetsAt == nil, let after = raw.flatMap({ UsageParsing.number($0["reset_after_seconds"]) }) {
                 resetsAt = now.addingTimeInterval(after)
             }
             windows.append(window(limitID: limitID, name: name, kind: classify(minutes: seconds.map { $0 / 60 },
@@ -354,13 +365,14 @@ enum CodexUsageMapper {
         return windows.filter { seen.insert($0.id).inserted }
     }
 
-    /// "prolite" → "Pro 5x", "pro" → "Pro 20x" (the multipliers ChatGPT shows, consistent with Claude's
-    /// "Max 5x"/"Max 20x"), anything else title-cased ("plus" → "Plus", "team" → "Team").
+    /// Current ChatGPT plan names (adapted from openusage `CodexUsageMapper.formatCodexPlan`).
     static func planName(_ value: Any?) -> String? {
         guard let raw = UsageParsing.string(value) else { return nil }
         switch raw.lowercased() {
-        case "prolite": return "Pro 5x"
-        case "pro": return "Pro 20x"
+        case "prolite": return "Pro 100"
+        case "pro": return "Pro 200"
+        case "promax": return "Pro 500"
+        case "self_serve_business_prolite": return "Business Premium"
         default: return UsageParsing.titleCased(raw)
         }
     }

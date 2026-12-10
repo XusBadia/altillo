@@ -182,6 +182,132 @@ enum AgentsLogic {
         let lastParagraph = trimmed.split(whereSeparator: \.isNewline).last.map(String.init) ?? trimmed
         return lastParagraph.contains("?")
     }
+
+    /// Where the user can answer a session when it isn't handled inside the notch: its hosting app (T3 Code,
+    /// Cursor, Ghostty…), the terminal, a generic app, or the agent itself when the host is unknown.
+    static func destination(for session: AgentSession) -> AgentDestination {
+        let host = session.host
+        let rawName = host?.appName?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let appName = rawName?.isEmpty == false ? rawName : nil
+        return AgentDestination(
+            appName: appName,
+            kind: host?.kind ?? .unknown,
+            canFocus: host?.canFocus ?? false,
+            agentName: session.agent.name
+        )
+    }
+}
+
+/// Human-facing wording for the app or terminal hosting an agent session.
+struct AgentDestination: Equatable, Sendable {
+    /// Clean app name ("T3 Code", "Cursor", "Ghostty", "iTerm2", "Claude"), when known.
+    var appName: String?
+    var kind: AgentHost.Kind
+    /// Whether Altillo has a bundle id or pid to bring forward.
+    var canFocus: Bool
+    var agentName: String
+
+    /// "Answer in T3 Code", "Answer in the terminal", "Answer in the app", "Answer in Claude".
+    var answerPrompt: String {
+        if let appName { return String(localized: "Answer in \(appName)") }
+        switch kind {
+        case .terminal: return String(localized: "Answer in the terminal")
+        case .app: return String(localized: "Answer in the app")
+        case .unknown: return String(localized: "Answer in \(agentName)")
+        }
+    }
+
+    /// "It's asking in T3 Code now", "It's asking in the terminal now"…
+    var askingNow: String {
+        if let appName { return String(localized: "It's asking in \(appName) now") }
+        switch kind {
+        case .terminal: return String(localized: "It's asking in the terminal now")
+        case .app: return String(localized: "It's asking in the app now")
+        case .unknown: return String(localized: "It's asking in \(agentName) now")
+        }
+    }
+
+    var replyWindowExpired: String {
+        if let appName { return String(localized: "Altillo's reply window expired. Answer in \(appName).") }
+        switch kind {
+        case .terminal: return String(localized: "Altillo's reply window expired. Answer in the terminal.")
+        case .app: return String(localized: "Altillo's reply window expired. Answer in the app.")
+        case .unknown: return String(localized: "Altillo's reply window expired. Answer in \(agentName).")
+        }
+    }
+
+    var stoppedWaiting: String {
+        if let appName { return String(localized: "It stopped waiting. Answer in \(appName).") }
+        switch kind {
+        case .terminal: return String(localized: "It stopped waiting. Answer in the terminal.")
+        case .app: return String(localized: "It stopped waiting. Answer in the app.")
+        case .unknown: return String(localized: "It stopped waiting. Answer in \(agentName).")
+        }
+    }
+
+    var goButtonTitle: String {
+        if let appName { return String(localized: "Open \(appName)") }
+        switch kind {
+        case .terminal: return String(localized: "Go to terminal")
+        case .app: return String(localized: "Open app")
+        case .unknown: return String(localized: "Open \(agentName)")
+        }
+    }
+
+    var compactButtonTitle: String {
+        if let appName { return appName }
+        switch kind {
+        case .terminal: return String(localized: "Terminal")
+        case .app: return String(localized: "App")
+        case .unknown: return agentName
+        }
+    }
+
+    var goHelp: String {
+        if let appName { return String(localized: "Open \(appName)") }
+        switch kind {
+        case .terminal: return String(localized: "Go to the terminal")
+        case .app: return String(localized: "Open the app")
+        case .unknown: return String(localized: "Open \(agentName)")
+        }
+    }
+
+    var goShortcutHelp: String {
+        if let appName { return String(localized: "Open \(appName) (⌘T)") }
+        switch kind {
+        case .terminal: return String(localized: "Go to the terminal (⌘T)")
+        case .app: return String(localized: "Open the app (⌘T)")
+        case .unknown: return String(localized: "Open \(agentName) (⌘T)")
+        }
+    }
+
+    var countdownPermissionHelp: String {
+        if let appName { return String(localized: "After this, it asks in \(appName) instead") }
+        switch kind {
+        case .terminal: return String(localized: "After this, it asks in the terminal instead")
+        case .app: return String(localized: "After this, it asks in the app instead")
+        case .unknown: return String(localized: "After this, it asks in \(agentName) instead")
+        }
+    }
+
+    var countdownReplyHelp: String {
+        if let appName { return String(localized: "After this, it stops and you answer in \(appName)") }
+        switch kind {
+        case .terminal: return String(localized: "After this, it stops and you answer in the terminal")
+        case .app: return String(localized: "After this, it stops and you answer in the app")
+        case .unknown: return String(localized: "After this, it stops and you answer in \(agentName)")
+        }
+    }
+
+    /// Plain-English location name for Ask tool context ("in T3 Code", "in the terminal", "in the app").
+    var englishLocation: String {
+        if let appName { return "in \(appName)" }
+        switch kind {
+        case .terminal: return "in the terminal"
+        case .app: return "in the app"
+        case .unknown: return "in \(agentName)"
+        }
+    }
 }
 
 /// What a permission's tool does, in the user's terms.
