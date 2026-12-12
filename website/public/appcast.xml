@@ -3,6 +3,14 @@
     <channel>
         <title>Altillo</title>
         <item>
+            <title>0.16.1</title>
+            <pubDate>Sat, 12 Dec 2026 09:33:14 +0100</pubDate>
+            <sparkle:version>239</sparkle:version>
+            <sparkle:shortVersionString>0.16.1</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+            <enclosure url="https://github.com/XusBadia/altillo/releases/download/v0.16.1/Altillo-0.16.1.dmg" length="18747254" type="application/octet-stream" sparkle:edSignature="u0q3sAaqjEOvphTxSdATDeIoNUXhs+VQESkGkKxKhMuAPzhh8azWHzPNTEla7GTYK9S6C/YmKBYWBwTc49JZBQ=="/>
+        </item>
+        <item>
             <title>0.16.0</title>
             <pubDate>Thu, 10 Dec 2026 19:10:12 +0100</pubDate>
             <sparkle:version>237</sparkle:version>

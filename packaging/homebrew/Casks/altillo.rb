@@ -1,6 +1,6 @@
 cask "altillo" do
-  version "0.16.0"
-  sha256 "8ac19fa65205c720a91aedae7cf3f78da1997a8b78d6347877ead0e4ade29e1b"
+  version "0.16.1"
+  sha256 "23712077837f5267c3f6a976e4fe47b58816d5f5669477c5ddf4386647d626c4"
 
   url "https://github.com/XusBadia/altillo/releases/download/v#{version}/Altillo-#{version}.dmg"
   name "Altillo"
