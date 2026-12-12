@@ -169,15 +169,6 @@ final class ShortcutsStore {
         return true
     }
 
-    /// Moves a pin to another place among the pins.
-    func movePin(_ shortcut: ShortcutInfo, before target: ShortcutInfo) {
-        guard shortcut.id != target.id, let from = pinnedIDs.firstIndex(of: shortcut.id) else { return }
-        pinnedIDs.remove(at: from)
-        let to = pinnedIDs.firstIndex(of: target.id) ?? pinnedIDs.endIndex
-        pinnedIDs.insert(shortcut.id, at: to)
-        if !Self.showsDemo { defaults.set(pinnedIDs, forKey: Self.pinnedKey) }
-    }
-
     // MARK: - Running
 
     /// Runs a shortcut the user clicked. A shortcut already running isn't started twice.

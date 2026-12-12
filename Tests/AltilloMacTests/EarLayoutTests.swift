@@ -18,6 +18,7 @@ struct EarLayoutTests {
             .agentRequest(.init(agentName: "Claude", project: "altillo")),
             .usage(.init(providerName: "Claude", fraction: 0.85), isStale: false),
             .shelf(count: 6),
+            .home(.leftOpen(name: "Front door", deviceClass: "door", minutes: 100)),
             .event(.init(title: "Sync", start: start, end: start + 1800, isAllDay: false), .now),
             .agentRequest(.init(agentName: "An unusually long agent name that must truncate", project: "altillo")),
             .usage(.init(providerName: "An unusually long provider name", fraction: 0.85), isStale: false),

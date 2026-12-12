@@ -12,7 +12,7 @@ enum ClipboardContent: Hashable, Sendable {
     case image(ClipboardImage)
 
     /// What kind of slip it is, for the section's filter.
-    enum Kind: String, CaseIterable, Sendable {
+    enum Kind: String, CaseIterable, Codable, Sendable {
         case text, image, files
     }
 
@@ -24,23 +24,24 @@ enum ClipboardContent: Hashable, Sendable {
         }
     }
 
-    /// Two copies with the same key are the same slip.
-    var dedupeKey: String {
-        switch self {
-        case let .text(text): "text:" + text
-        case let .files(files): "files:" + files.map(\.path).joined(separator: "\n")
-        case let .image(image): "image:" + image.hash
+    /// Bookmarks and OCR can change between copies. Compare the original content directly:
+    /// joining paths with a separator would confuse a newline in a filename with two files.
+    func isSameCopy(as other: Self) -> Bool {
+        switch (self, other) {
+        case let (.text(lhs), .text(rhs)): lhs == rhs
+        case let (.files(lhs), .files(rhs)): lhs.elementsEqual(rhs) { $0.path == $1.path }
+        case let (.image(lhs), .image(rhs)): lhs.hash == rhs.hash
+        default: false
         }
     }
 }
 
 extension ClipboardContent: Codable {
     private enum CodingKeys: String, CodingKey { case kind, text, files, image }
-    private enum StoredKind: String, Codable { case text, files, image }
 
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        switch try container.decode(StoredKind.self, forKey: .kind) {
+        switch try container.decode(Kind.self, forKey: .kind) {
         case .text: self = .text(try container.decode(String.self, forKey: .text))
         case .files: self = .files(try container.decode([ClipboardFile].self, forKey: .files))
         case .image: self = .image(try container.decode(ClipboardImage.self, forKey: .image))
@@ -49,15 +50,13 @@ extension ClipboardContent: Codable {
 
     func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(kind, forKey: .kind)
         switch self {
         case let .text(text):
-            try container.encode(StoredKind.text, forKey: .kind)
             try container.encode(text, forKey: .text)
         case let .files(files):
-            try container.encode(StoredKind.files, forKey: .kind)
             try container.encode(files, forKey: .files)
         case let .image(image):
-            try container.encode(StoredKind.image, forKey: .kind)
             try container.encode(image, forKey: .image)
         }
     }
@@ -167,8 +166,7 @@ struct ClipboardItem: Identifiable, Hashable, Sendable {
                   sourceName: sourceName, isPinned: isPinned)
     }
 
-    /// The slip's words, what search looks through: the copied text, or the files' names (one per line); none for
-    /// an image.
+    /// Search uses the full text, file names or the words recognized in an image.
     var text: String {
         switch content {
         case let .text(text): text
@@ -185,20 +183,31 @@ struct ClipboardItem: Identifiable, Hashable, Sendable {
         if case let .image(image) = content { image } else { nil }
     }
 
-    /// The first two non-empty lines, trimmed: what a text slip shows.
-    var preview: String {
-        let lines = text.split(whereSeparator: \.isNewline)
-            .map { $0.trimmingCharacters(in: .whitespaces) }
-            .filter { !$0.isEmpty }
-        return lines.prefix(2).joined(separator: "\n")
+    /// Only read enough for the two-line slip. A log can have thousands of lines, or one 100 KB line.
+    private func leadingLines(_ limit: Int) -> [String] {
+        var remainder = text[...]
+        var lines: [String] = []
+        while lines.count < limit, let start = remainder.firstIndex(where: { !$0.isWhitespace }) {
+            var end = start
+            for _ in 0..<1_024 {
+                guard end < remainder.endIndex, !remainder[end].isNewline else { break }
+                remainder.formIndex(after: &end)
+            }
+            lines.append(remainder[start..<end].trimmingCharacters(in: .whitespaces))
+            guard end < remainder.endIndex, remainder[end].isNewline else { break }
+            remainder = remainder[end...].dropFirst()
+        }
+        return lines
     }
+
+    var preview: String { leadingLines(2).joined(separator: "\n") }
 
     /// A short name for the shelf and VoiceOver: the first line (or the file's name), cut at 48 characters.
     var title: String {
         switch content {
         case .text:
-            let line = preview.split(whereSeparator: \.isNewline).first.map(String.init) ?? ""
-            return line.count > 48 ? String(line.prefix(47)) + "…" : line
+            let line = leadingLines(1).first ?? ""
+            return line.prefix(49).count > 48 ? String(line.prefix(47)) + "…" : line
         case let .files(files):
             let name = files.first?.name ?? ""
             let short = name.count > 40 ? String(name.prefix(39)) + "…" : name
@@ -403,8 +412,7 @@ struct ClipboardHistory: Codable, Equatable, Sendable {
                          sourceBundleID: String? = nil, sourceName: String? = nil) -> ClipboardItem {
         var item = ClipboardItem(content: content, copiedAt: date, sourceBundleID: sourceBundleID,
                                  sourceName: sourceName, richText: richText)
-        let key = content.dedupeKey
-        if let index = items.firstIndex(where: { $0.content.dedupeKey == key }) {
+        if let index = items.firstIndex(where: { $0.content.isSameCopy(as: content) }) {
             let existing = items.remove(at: index)
             // The same files again: keep the bookmarks already made when there are no new ones.
             if case let .files(new) = content, case let .files(old) = existing.content {
@@ -445,6 +453,14 @@ struct ClipboardHistory: Codable, Equatable, Sendable {
         }
     }
 
+    mutating func forgetRecognizedText() {
+        for index in items.indices {
+            guard case var .image(image) = items[index].content else { continue }
+            image.recognizedText = nil
+            items[index].content = .image(image)
+        }
+    }
+
     /// Copied back from the section: it becomes the newest.
     mutating func touch(_ id: ClipboardItem.ID, at date: Date = .now) {
         guard let index = items.firstIndex(where: { $0.id == id }) else { return }
@@ -474,6 +490,16 @@ struct ClipboardHistory: Codable, Equatable, Sendable {
         items.removeAll { !$0.isPinned }
     }
 
+    /// Undo only the removal. Copies, pins and OCR updates received since then take precedence.
+    mutating func restore(_ removed: [ClipboardItem]) {
+        for var item in removed where !items.contains(where: { $0.content.isSameCopy(as: item.content) }) {
+            if item.isPinned && !canPinMore { item.isPinned = false }
+            items.append(item)
+        }
+        items.sort { $0.copiedAt > $1.copiedAt }
+        trim()
+    }
+
     /// Slips whose words (`ClipboardItem.text`) contain every word of `query` (case- and accent-insensitive), in section order.
     /// Only slips of `kind`, when one is given.
     func matching(_ query: String, kind: ClipboardContent.Kind? = nil) -> [ClipboardItem] {
@@ -481,7 +507,8 @@ struct ClipboardHistory: Codable, Equatable, Sendable {
         let shown: [ClipboardItem] = if let kind { ordered.filter { $0.content.kind == kind } } else { ordered }
         guard !words.isEmpty else { return shown }
         return shown.filter { item in
-            words.allSatisfy { item.text.range(of: $0, options: [.caseInsensitive, .diacriticInsensitive]) != nil }
+            let text = item.text
+            return words.allSatisfy { text.range(of: $0, options: [.caseInsensitive, .diacriticInsensitive]) != nil }
         }
     }
 

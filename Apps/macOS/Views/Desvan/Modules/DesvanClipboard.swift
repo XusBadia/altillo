@@ -2,6 +2,45 @@ import AltilloCore
 import AppKit
 import SwiftUI
 
+#Preview("Clipboard · compact filter") {
+    DesvanClipboardKindChips(kinds: ClipboardContent.Kind.allCases, selection: .image) { _ in }
+        .frame(width: 110)
+        .padding()
+        .background(Desvan.Palette.wood)
+}
+
+#Preview("Clipboard · no matches") {
+    DesvanClipboardNoMatches(query: "weekend plans", kind: .text, reset: {})
+        .frame(width: 440, height: 140)
+        .background(Desvan.Palette.wood)
+}
+
+private struct DesvanClipboardNoMatches: View {
+    let query: String
+    let kind: ClipboardContent.Kind?
+    let reset: () -> Void
+
+    var body: some View {
+        VStack(spacing: 10) {
+            Group {
+                if let kind, query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    Text(kind.nothingYet)
+                } else {
+                    Text("No slips with “\(query)”.")
+                }
+            }
+            .font(.system(size: 13))
+            .foregroundStyle(Desvan.Palette.paperSecondary)
+            .multilineTextAlignment(.center)
+            .lineLimit(2)
+            Button("Show All", action: reset)
+                .buttonStyle(DesvanButtonStyle(kind: .ghost, height: 28))
+        }
+        .padding(.horizontal, 12)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
 /// The «Clipboard» tab: the last texts, images and files you copied, as slips on the wood. Click one to copy it
 /// again, drag it out anywhere, ⌥-click (or ×) to throw it away, pin the ones worth keeping; Space shows an image or
 /// a file in Quick Look. Search at the top; ↑↓ and Return work once the field has focus.
@@ -23,9 +62,7 @@ struct DesvanClipboardView: View {
             .onChange(of: store.searchFocusRequest) { takeSearchFocusRequest() }
             .onDisappear {
                 store.isSearchFocused = false
-                store.query = ""
-                store.kindFilter = nil
-                store.selection = nil
+                store.resetFilters()
                 // Left for another section: coming back and picking only copies.
                 store.pastesNextCopy = false
             }
@@ -33,8 +70,6 @@ struct DesvanClipboardView: View {
                 store.isSearchFocused = focused
                 if focused { model.actions.takeKeyboardFocus() }
             }
-            .onChange(of: store.query) { store.selection = nil }
-            .onChange(of: store.kindFilter) { store.selection = nil }
             .onChange(of: store.justCopied) { _, copied in
                 guard copied != nil else { return }
                 AccessibilityNotification.Announcement(String(localized: "Copied")).post()
@@ -68,7 +103,7 @@ struct DesvanClipboardView: View {
                 header
                 list
             }
-            .modifier(DesvanListKeys(onMove: move, onReturn: submit))
+            .modifier(DesvanListKeys(onMove: store.moveSelection, onReturn: submit))
         }
     }
 
@@ -94,14 +129,19 @@ struct DesvanClipboardView: View {
     }
 
     private var header: some View {
-        HStack(spacing: 6) {
+        let kinds = self.kinds
+        return HStack(spacing: 6) {
             DesvanUtilitySearchField(
-                placeholder: "Search what you copied",
+                placeholder: "Search",
                 accessibilityLabel: "Search the clipboard",
                 text: Bindable(store).query,
                 isFocused: $isSearchFocused,
                 onClick: { model.actions.takeKeyboardFocus() }
             )
+            // Give the filters room for direct buttons before stretching the field.
+            .frame(minWidth: 120)
+            .layoutPriority(-1)
+            .help("Search what you copied")
             if kinds.count > 1 {
                 DesvanClipboardKindChips(kinds: kinds, selection: store.kindFilter) { kind in
                     withAnimation(Desvan.Motion.pick(Desvan.Motion.content, reduceMotion: reduceMotion)) {
@@ -113,8 +153,8 @@ struct DesvanClipboardView: View {
             if let undoable = store.undoable {
                 undoButton
                     .help(undoable.kind == .clear ? "Put the history back" : "Put the slip back")
-            } else if !store.history.recent.isEmpty {
-                Button("Clear") {
+            } else if !store.isFiltering && !store.history.recent.isEmpty {
+                Button("Clear History") {
                     withAnimation(Desvan.Motion.pick(Desvan.Motion.content, reduceMotion: reduceMotion)) { store.clear() }
                 }
                 .buttonStyle(DesvanButtonStyle(kind: .quiet, height: 28))
@@ -158,18 +198,14 @@ struct DesvanClipboardView: View {
 
     private var list: some View {
         let items = store.visibleItems
+        let canPinMore = store.history.canPinMore
         return Group {
             if items.isEmpty {
-                Group {
-                    if let kind = store.kindFilter, store.query.isEmpty {
-                        Text(kind.nothingYet)
-                    } else {
-                        Text("No slips with “\(store.query)”.")
-                    }
+                DesvanClipboardNoMatches(query: store.query, kind: store.kindFilter) {
+                    store.resetFilters()
+                    model.actions.takeKeyboardFocus()
+                    isSearchFocused = true
                 }
-                .font(.system(size: 12.5))
-                .foregroundStyle(Desvan.Palette.paperTertiary)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 ScrollViewReader { proxy in
                     ScrollView(.vertical) {
@@ -177,7 +213,7 @@ struct DesvanClipboardView: View {
                         TimelineView(.periodic(from: .now, by: 30)) { context in
                             LazyVStack(spacing: 6) {
                                 ForEach(items) { item in
-                                    slip(item, now: context.date)
+                                    slip(item, now: context.date, canPinMore: canPinMore)
                                         .id(item.id)
                                 }
                             }
@@ -199,7 +235,7 @@ struct DesvanClipboardView: View {
         .animation(Desvan.Motion.pick(Desvan.Motion.content, reduceMotion: reduceMotion), value: items.map(\.id))
     }
 
-    private func slip(_ item: ClipboardItem, now: Date) -> some View {
+    private func slip(_ item: ClipboardItem, now: Date, canPinMore: Bool) -> some View {
         DesvanClipboardSlip(
             item: item,
             now: now,
@@ -207,7 +243,7 @@ struct DesvanClipboardView: View {
             isImageGone: item.image.map { !store.images.has($0) } ?? false,
             isSelected: store.selection == item.id,
             isCopied: store.justCopied == item.id,
-            canPin: item.isPinned || store.history.canPinMore,
+            canPin: item.isPinned || canPinMore,
             copy: { copy(item) },
             copyPlain: item.richText == nil ? nil : { copy(item, plain: true) },
             delete: {
@@ -281,17 +317,9 @@ struct DesvanClipboardView: View {
         QuickLookPresenter.show(urls)
     }
 
-    private func move(_ offset: Int) -> Bool {
-        guard !store.visibleItems.isEmpty else { return false }
-        store.moveSelection(offset)
-        return true
-    }
-
-    private func submit() -> Bool {
-        guard store.selection != nil || (isSearchFocused && !store.query.isEmpty) else { return false }
-        guard let item = store.visibleItems.first(where: { $0.id == store.selection }) ?? store.visibleItems.first
-        else { return false }
-        copy(item)
+    private func submit(plain: Bool) -> Bool {
+        guard let item = store.itemForReturn else { return false }
+        copy(item, plain: plain)
         return true
     }
 }
@@ -550,12 +578,14 @@ private struct DesvanClipboardSlip: View {
     }
 
     private var spoken: String {
-        let name = if let link = item.link {
-            String(localized: "Link to \(link.host)")
+        let name: String
+        if let link = item.link {
+            name = String(localized: "Link to \(link.host)")
         } else if item.color != nil {
-            String(localized: "Color \(item.title)")
+            name = String(localized: "Color \(item.title)")
         } else {
-            item.title.isEmpty ? String(localized: "Blank text") : item.title
+            let title = item.title
+            name = title.isEmpty ? String(localized: "Blank text") : title
         }
         var parts = [name]
         if filesAreGone { parts.append(String(localized: "moved or deleted")) }
@@ -709,18 +739,32 @@ private struct DesvanClipboardKindChips: View {
     let kinds: [ClipboardContent.Kind]
     /// nil: all of them.
     let selection: ClipboardContent.Kind?
-    let select: (ClipboardContent.Kind?) -> Void
+    let select: @MainActor (ClipboardContent.Kind?) -> Void
 
     var body: some View {
-        HStack(spacing: 4) {
-            DesvanClipboardKindChip(title: "All", isOn: selection == nil) { select(nil) }
-            ForEach(kinds, id: \.self) { kind in
-                DesvanClipboardKindChip(title: kind.chipTitle, isOn: selection == kind) { select(kind) }
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 4) {
+                DesvanClipboardKindChip(title: "All", isOn: selection == nil) { select(nil) }
+                ForEach(kinds, id: \.self) { kind in
+                    DesvanClipboardKindChip(title: kind.chipTitle, isOn: selection == kind) { select(kind) }
+                }
             }
+            .fixedSize()
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel("Filter")
+
+            // Preserve a usable search field on the narrowest notch and with longer translations.
+            Picker("Filter", selection: Binding(get: { selection }, set: select)) {
+                Text("All").tag(ClipboardContent.Kind?.none)
+                ForEach(kinds, id: \.self) { kind in
+                    Text(kind.chipTitle).tag(Optional(kind))
+                }
+            }
+            .labelsHidden()
+            .pickerStyle(.menu)
+            .controlSize(.small)
+            .fixedSize()
         }
-        .fixedSize()
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel("Filter")
     }
 }
 
@@ -752,7 +796,6 @@ private struct DesvanClipboardKindChip: View {
                 .fixedSize()
         }
         .buttonStyle(.plain)
-        .focusable(false)
         .onHover { isHovering = $0 }
         .animation(Desvan.Motion.hover, value: isHovering)
         .animation(Desvan.Motion.hover, value: isOn)

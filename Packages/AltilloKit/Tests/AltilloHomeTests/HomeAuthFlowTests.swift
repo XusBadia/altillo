@@ -128,15 +128,15 @@ struct HomeAuthFlowTests {
         let http = FakeHTTP()
         let socket = ScriptedSocket()
         var opened: URL?
+        var response: Task<String, Error>?
         let flow = HomeAuthFlow(open: { url in
             opened = url
-            Task.detached {
+            response = Task {
                 let (redirect, state) = try Self.redirect(from: url)
                 // A stray request with the wrong state is answered but doesn't end the sign-in.
                 _ = try? await Self.get("\(redirect)?code=forged&state=wrong")
                 _ = try? await Self.get(redirect.replacingOccurrences(of: "/callback", with: "/favicon.ico"))
-                let page = try await Self.get("\(redirect)?code=the-code&state=\(state)")
-                await http.record(page: page)
+                return try await Self.get("\(redirect)?code=the-code&state=\(state)")
             }
             return true
         }, httpFactory: { _ in http }, socketFactory: { _, _ in socket }, clientName: "Altillo (Test)")
@@ -159,20 +159,24 @@ struct HomeAuthFlowTests {
         #expect(HomePKCE.challenge(for: String(verifier)) == challenge)
         // The short-lived session is revoked once the long-lived token exists.
         #expect(requests.last?.url?.path() == "/auth/revoke")
-        #expect(await eventually { await http.page?.contains("Altillo") == true })
+        let page = try await response?.value
+        #expect(page?.contains("Altillo") == true)
     }
 
     @Test func deniedInTheBrowser() async throws {
+        var response: Task<String, Error>?
         let flow = HomeAuthFlow(open: { url in
-            Task.detached {
+            response = Task {
                 let (redirect, state) = try Self.redirect(from: url)
-                _ = try await Self.get("\(redirect)?error=access_denied&state=\(state)")
+                return try await Self.get("\(redirect)?error=access_denied&state=\(state)")
             }
             return true
         }, httpFactory: { _ in FakeHTTP() }, socketFactory: { _, _ in ScriptedSocket() })
         await #expect(throws: HomeServiceError(HomeStrings.signInDenied)) {
             try await flow.signIn(to: URL(string: "http://ha.test:8123")!)
         }
+        let page = try await response?.value
+        #expect(page?.contains(#"data-state="cancelled""#) == true)
     }
 
     @Test func cancelStopsTheWait() async throws {
@@ -219,9 +223,6 @@ struct HomeAuthFlowTests {
 /// `/auth/token` and `/auth/revoke`, scripted.
 actor FakeHTTP: HomeHTTP {
     private(set) var requests: [URLRequest] = []
-    private(set) var page: String?
-
-    func record(page: String) { self.page = page }
 
     func send(_ request: URLRequest) async throws -> (status: Int, body: Data) {
         requests.append(request)
@@ -283,11 +284,13 @@ struct HomeAuthFlowLabTests {
     nonisolated static let server = URL(string: "http://localhost:8124")!
 
     @Test func signsInThroughTheLoginFlowAndConnects() async throws {
+        var browser: Task<Void, Error>?
         let flow = HomeAuthFlow(open: { authorize in
-            Task.detached { try await Self.actLikeTheBrowser(authorize) }
+            browser = Task { try await Self.actLikeTheBrowser(authorize) }
             return true
         }, clientName: "Altillo (lab test)", timeout: .seconds(30))
         let token = try await flow.signIn(to: Self.server)
+        try await browser?.value
         #expect(!token.isEmpty)
 
         let client = HomeAssistantClient(tokens: InMemoryHomeTokenStore(), socketFactory: URLSessionHomeSocket.make)

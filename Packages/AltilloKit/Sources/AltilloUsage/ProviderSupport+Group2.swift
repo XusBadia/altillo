@@ -102,37 +102,6 @@ final class LoopbackTrustDelegate: NSObject, URLSessionDelegate, Sendable {
     }
 }
 
-// MARK: - Keychain
-
-/// Result of reading one generic-password item.
-enum KeychainLookup: Equatable {
-    case found(String)
-    case notFound
-    /// The keychain refused (or a prompt went unanswered).
-    case accessDenied
-}
-
-/// Reads a generic password with `/usr/bin/security find-generic-password … -w`, like `ClaudeCredentialStore`:
-/// items created through that binary (go-keyring, most CLIs) trust it, so no keychain prompt appears. Read-only.
-struct SecurityKeychainReader {
-    let runner: any CommandRunning
-
-    func password(service: String, account: String?) async -> KeychainLookup {
-        var arguments = ["find-generic-password", "-s", service]
-        if let account { arguments += ["-a", account] }
-        arguments.append("-w")
-        guard let result = await runner.run(ClaudeCredentialStore.securityTool, arguments: arguments, timeout: 10)
-        else { return .notFound }
-        if result.status == 0 {
-            let text = String(decoding: result.stdout, as: UTF8.self)
-                .trimmingCharacters(in: .whitespacesAndNewlines)
-            return text.isEmpty ? .notFound : .found(text)
-        }
-        if result.timedOut || result.status != ClaudeCredentialStore.notFoundStatus { return .accessDenied }
-        return .notFound
-    }
-}
-
 // MARK: - Tokens and paths
 
 enum TokenParsing {

@@ -238,7 +238,7 @@ private struct DesvanEarsFace: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        let ears = model.earsArrangement
+        let ears = chrome.ears
         EarBand(chrome: chrome, leadingWidth: chrome.leftEarWidth, trailingWidth: chrome.rightEarWidth) {
             ear(ears.left)
         } trailing: {
@@ -307,7 +307,7 @@ struct DesvanEarContent: View {
                 }
             case .agents:
                 if active, style != .preview {
-                    DesvanAgentsEar(counts: AgentsLogic.counts(model.agentHub.sessions))
+                    DesvanAgentsEar(counts: model.agentHub.counts)
                 } else if style != .live {
                     DesvanEarGlyph(symbol: content.symbol)
                         .accessibilityLabel("No agents working")
@@ -324,7 +324,7 @@ struct DesvanEarContent: View {
         case .automatic: NotchActivityLogic.accessibilityLabel(for: model.contextualActivity, now: .now)
         case .shelf: model.shelf.isEmpty
             ? String(localized: "The shelf is empty")
-            : String(localized: "\(model.shelf.count) items on the shelf")
+            : NotchActivityLogic.earLabel(for: .shelf(count: model.shelf.count))
         case .nextEvent: model.ears.nextEvent?.title ?? String(localized: "No more timed events today")
         case .nowPlaying: model.nowPlaying.track?.title ?? String(localized: "Nothing is playing")
         case .usage: String(localized: "AI usage")
@@ -360,7 +360,7 @@ struct DesvanNextEventEar: View {
         }
         .foregroundStyle(soon ? Desvan.Palette.bulb : Desvan.Palette.paper)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(accessibilityText)
+        .accessibilityLabel(NotchActivityLogic.eventAccessibilityLabel(title: title, label: label))
     }
 
     private func row(_ text: String, glyph: Bool) -> some View {
@@ -374,15 +374,6 @@ struct DesvanNextEventEar: View {
                 .font(Desvan.Typeface.figure(12, weight: .medium))
                 .lineLimit(1)
                 .fixedSize()
-        }
-    }
-
-    private var accessibilityText: String {
-        let name = title.isEmpty ? String(localized: "Next event") : title
-        switch label {
-        case let .at(date): return String(localized: "\(name) at \(date.formatted(date: .omitted, time: .shortened))")
-        case let .countdown(minutes): return String(localized: "\(name) in \(minutes) minutes")
-        case .now: return String(localized: "\(name) is starting now")
         }
     }
 }

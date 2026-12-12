@@ -1,3 +1,4 @@
+import EventKit
 import Foundation
 import Testing
 @testable import Altillo
@@ -22,6 +23,94 @@ struct AlertSourceTests {
             conferenceURL: nil,
             attendeeNames: []
         )
+    }
+
+    @MainActor
+    @Test func calendarSyncBurstsAndSettingsChangesShareOneReadForBothOutputs() async {
+        let center = NotificationCenter()
+        let ears = EarsStore()
+        var alerts: [NotchAlert] = []
+        let source = CalendarAlertSource(ears: ears, center: center) { alerts.append($0) }
+        defer { source.stop() }
+        let now = Date(timeIntervalSinceReferenceDate: 800_000_000)
+        let meeting = event("Meeting", start: now + 4 * 60)
+        source.now = { now }
+        var allowed = false
+        source.hasAccess = { allowed }
+        var reads = 0
+        source.fetchEvents = { _, hidden, _ in
+            reads += 1
+            return hidden.contains("work") ? [] : [meeting]
+        }
+
+        source.update(alerts: true, nextEvent: true, hiding: [])
+        #expect(source.refreshTask == nil)
+        #expect(reads == 0)
+        allowed = true
+        for _ in 0..<5 { source.update(alerts: true, nextEvent: true, hiding: []) }
+        await source.refreshTask?.value
+        #expect(reads == 1)
+        #expect(ears.nextEvent == meeting.earEvent)
+        #expect(ears.nextEventLabel == .countdown(minutes: 4))
+        #expect(alerts.count == 1)
+
+        for _ in 0..<10 { center.post(name: .EKEventStoreChanged, object: nil) }
+        await source.refreshTask?.value
+        #expect(reads == 2)
+        #expect(alerts.count == 1, "sync must not repeat a peek")
+        source.update(alerts: true, nextEvent: true, hiding: ["work"])
+        #expect(ears.nextEvent == nil, "hide the event immediately")
+        await source.refreshTask?.value
+        #expect(reads == 3)
+        #expect(ears.nextEvent == nil)
+
+        source.update(alerts: false, nextEvent: true, hiding: [])
+        await source.refreshTask?.value
+        #expect(ears.nextEvent == meeting.earEvent)
+        allowed = false
+        source.update(alerts: false, nextEvent: true, hiding: [])
+        #expect(ears.nextEvent == nil)
+        source.stop()
+        allowed = true
+        center.post(name: .EKEventStoreChanged, object: nil)
+        #expect(source.refreshTask == nil)
+        #expect(reads == 4)
+    }
+
+    @MainActor
+    @Test func revokingAccessDuringAReadDiscardsTheSnapshot() async {
+        let ears = EarsStore()
+        let source = CalendarAlertSource(ears: ears, center: NotificationCenter()) { _ in
+            Issue.record("an event cannot be announced after revocation")
+        }
+        defer { source.stop() }
+        let meeting = event("Meeting", start: Date.now + 60)
+        var allowed = true
+        source.hasAccess = { allowed }
+        source.fetchEvents = { _, _, _ in
+            allowed = false
+            return [meeting]
+        }
+        source.update(alerts: true, nextEvent: true, hiding: [])
+        await source.refreshTask?.value
+        #expect(ears.nextEvent == nil)
+    }
+
+    @MainActor
+    @Test func aLateCalendarReadCannotRestoreAnEventAfterDisablingTheSource() async {
+        let ears = EarsStore()
+        let source = CalendarAlertSource(ears: ears, center: NotificationCenter()) { _ in
+            Issue.record("a disabled alert should not fire")
+        }
+        let meeting = event("Late", start: Date.now + 60)
+        source.hasAccess = { true }
+        source.fetchEvents = { [weak source] _, _, _ in
+            source?.stop()
+            return [meeting]
+        }
+        source.update(alerts: true, nextEvent: true, hiding: [])
+        await source.refreshTask?.value
+        #expect(ears.nextEvent == nil)
     }
 
     // MARK: - CalendarAlertScheduling.nextAlert

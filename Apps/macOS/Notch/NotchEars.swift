@@ -104,7 +104,7 @@ enum EarsArrangementLogic {
         left: EarContent,
         right: EarContent,
         visibility: EarsVisibility,
-        activities: [NotchActivity],
+        activities: @autoclosure () -> [NotchActivity],
         now: Date,
         fixedItem: (EarContent) -> EarItem?
     ) -> EarsArrangement {
@@ -115,12 +115,14 @@ enum EarsArrangementLogic {
             return visibility == .always ? .quiet(content) : nil
         }
 
+        guard contents.contains(.automatic) else { return EarsArrangement(left: items[0], right: items[1]) }
+
         // Whatever a fixed ear already says isn't repeated by the contextual one.
         let shownModules = Set(items.compactMap { item -> NotchModule? in
             if case .quiet = item { return nil }
             return item?.module
         })
-        var pool = activities
+        var pool = activities()
             .compactMap { EarItem($0, now: now) }
             .filter { item in item.module.map { !shownModules.contains($0) } ?? true }
 
@@ -132,10 +134,8 @@ enum EarsArrangementLogic {
             }
         }
 
-        if contents.contains(.automatic) {
-            for index in contents.indices where items[index] == nil && contents[index] != .none && !pool.isEmpty {
-                items[index] = pool.removeFirst()
-            }
+        for index in contents.indices where items[index] == nil && contents[index] != .none && !pool.isEmpty {
+            items[index] = pool.removeFirst()
         }
         return EarsArrangement(left: items[0], right: items[1])
     }
@@ -210,10 +210,9 @@ enum EarMetrics {
             return width
         case let .home(home):
             switch home {
-            case let .leftOpen(name, _, since):
+            case let .leftOpen(name, _, minutes):
                 // Like the timer: the width only changes with the number of digits.
-                let minutes = HomeEarLogic.minutes(since: since, now: .now)
-                var width = Glyph.home + spacing + figure(homeMinutesText(String(minutes).map { _ in "0" }.joined()))
+                var width = Glyph.home + spacing + figure(homeMinutesText(String(minutes)))
                 if !name.isEmpty { width += spacing + measuredTitleWidth(name) }
                 return width
             case let .lightsOnWhileAway(count):

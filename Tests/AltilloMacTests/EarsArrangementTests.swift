@@ -93,6 +93,24 @@ struct EarsArrangementTests {
 
     // MARK: - Arrangement
 
+    @Test func withActivityOnlyShowsWhileAChosenEarHasSomethingToSay() {
+        #expect(arrange(.none, .shelf, activities: []).isEmpty)
+        #expect(arrange(.none, .shelf, activities: [], fixed: [.shelf: .shelf(count: 1)]).right == .shelf(count: 1))
+        #expect(arrange(.none, .shelf, activities: [.playback(song)]).isEmpty)
+    }
+
+    @Test func alwaysShowsAsSoonAsAnEarIsChosen() {
+        #expect(arrange(.nextEvent, .none, visibility: .always, activities: []).left == .quiet(.nextEvent))
+        #expect(arrange(.none, .none, visibility: .always, activities: [.playback(song)]).isEmpty)
+    }
+
+    @Test func agentsGrowEarsLikeAnyOtherSource() {
+        let working = EarItem.agents(.init(waiting: 0, working: 1))
+        #expect(arrange(.none, .agents, visibility: .always, activities: []).right == .quiet(.agents))
+        #expect(arrange(.none, .agents, activities: [], fixed: [.agents: working]).right == working)
+        #expect(arrange(.none, .agents, activities: []).isEmpty)
+    }
+
     @Test func aQuietFixedEarIsFilledWithTheNextActivity() {
         let ears = arrange(.automatic, .agents, activities: [.imminentEvent(standup), .playback(song)])
         #expect(ears.left == .event(standup, .countdown(minutes: 12)))

@@ -205,11 +205,6 @@ extension HomeStore {
         settings.homeLayout.move(source, onto: target, onPage: page)
     }
 
-    /// `List.onMove` reordering over the page's full tile list (`layout.page(_:)?.tiles`, hidden ones included).
-    func moveTiles(fromOffsets source: IndexSet, toOffset destination: Int, onPage page: HomePage.ID? = nil) {
-        settings.homeLayout.move(fromOffsets: source, toOffset: destination, onPage: page)
-    }
-
     // MARK: Exploring an area
 
     /// The notch's area chip: `id` selects that area and watches its entities (at most `areaWatchLimit`); nil goes

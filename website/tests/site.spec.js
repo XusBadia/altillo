@@ -15,6 +15,11 @@ for (const L of LOCALES) {
         await expect.poll(() => img.evaluate((i) => i.complete && i.naturalWidth > 0)).toBe(true);
       }
       await page.waitForLoadState("networkidle");
+      const { supportsHover, downloadedWink } = await page.evaluate(() => ({
+        supportsHover: matchMedia("(hover: hover) and (pointer: fine)").matches,
+        downloadedWink: performance.getEntriesByType("resource").some((r) => r.name.endsWith("/aurio-mascot-wink.webp")),
+      }));
+      expect(downloadedWink).toBe(supportsHover);
       expect(problems).toEqual([]);
     });
 
@@ -148,8 +153,8 @@ for (const L of LOCALES) {
     test("the language switch leads to the other page", async ({ page }) => {
       await gotoPage(page, L.path);
       const link = page.locator(`.footer a[href="${L.other}"]`);
-      // Let WebKit finish scrolling before dispatching the click on the footer.
-      await link.evaluate((element) => element.scrollIntoView({ behavior: "instant", block: "center" }));
+      // Wait for the footer layout to settle before scrolling to the link.
+      await link.scrollIntoViewIfNeeded();
       await expect(link).toBeInViewport({ ratio: 1 });
       await link.click();
       await expect(page).toHaveURL(new RegExp(`${L.other.replace(/\//g, "\\/")}$`));

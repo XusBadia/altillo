@@ -11,7 +11,7 @@
   --bg: #000;
   --text: #f5f5f7;
   --text-2: #86868b;
-  --text-3: #6e6e73;
+  --text-3: #7e7e83;
   --text-4: #48484a;
   --hair: rgb(255 255 255 / 0.08);
   --hair-2: rgb(255 255 255 / 0.14);
@@ -461,6 +461,7 @@ html:has(.egg-peek.is-in) .hero__ears > * { opacity: 0; }
   cursor: pointer;
 }
 .step__label {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 9px;
@@ -469,7 +470,6 @@ html:has(.egg-peek.is-in) .hero__ears > * { opacity: 0; }
   color: var(--text-3);
   transition: color 400ms ease;
 }
-.step__label { position: relative; }
 /* The dot hangs in the margin, so labels line up whether lit or not. */
 .step__label .dot { position: absolute; left: -16px; top: calc(50% - 3px); opacity: 0; transform: scale(0.4); transition: opacity 400ms ease, transform 500ms var(--spring); }
 .step__title {
@@ -493,7 +493,7 @@ html:has(.egg-peek.is-in) .hero__ears > * { opacity: 0; }
 .step.is-active { grid-template-rows: auto 1fr; }
 .step.is-active .step__inner { opacity: 1; transform: none; transition-delay: 120ms; }
 .step.is-active .step__title { color: var(--text); }
-.step.is-active .step__label { color: var(--text-2); }
+.step.is-active .step__label { color: var(--amber); }
 .step.is-active .step__label .dot { opacity: 1; transform: none; }
 
 .try__stage { position: relative; height: 100%; }

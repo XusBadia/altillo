@@ -43,6 +43,7 @@ struct SessionFileTests {
 
     func claudeSnapshot(_ lines: [String], padding: Int = 0) throws -> SessionFileSnapshot {
         let url = try temp("\(Self.claudeID).jsonl", lines, padding: padding)
+        defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
         let tail = try #require(SessionFileTail.read(url))
         let sessionID = try #require(ClaudeTranscript.sessionID(for: url))
         return try #require(ClaudeTranscript.snapshot(tail: tail.lines, sessionID: sessionID, modified: tail.modified))
@@ -107,6 +108,7 @@ struct SessionFileTests {
 
     func codexSnapshot(_ lines: [String], meta: String = SessionFileTests.meta) throws -> SessionFileSnapshot? {
         let url = try temp("rollout-2026-09-24T23-27-45-\(Self.codexID).jsonl", [meta] + lines)
+        defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
         let parsedMeta = SessionFileTail.firstLine(url).flatMap(CodexRollout.meta(firstLine:))
         let tail = try #require(SessionFileTail.read(url))
         return CodexRollout.snapshot(tail: tail.lines, meta: parsedMeta, sessionID: try #require(CodexRollout.sessionID(for: url)),
@@ -155,6 +157,7 @@ struct SessionFileTests {
 
     @Test func tailReadsOnlyTheEnd() throws {
         let url = try temp("big.jsonl", [#"{"last":true}"#], padding: 1_000_000)
+        defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
         let tail = try #require(SessionFileTail.read(url, maxBytes: 4096))
         #expect(tail.size > 900_000)
         #expect(tail.lines.count < 6)

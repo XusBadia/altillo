@@ -176,13 +176,6 @@ final class TimerStore {
         changed()
     }
 
-    /// Clears every timer that already rang.
-    func clearRung() {
-        guard timers.contains(where: \.hasRung) else { return }
-        timers.removeAll(where: \.hasRung)
-        changed()
-    }
-
     /// Ask's most recent timer still running or paused, for the notch's "Undo".
     var lastAskTimer: KitchenTimer? {
         timers.last { $0.origin == .ask && !$0.hasRung }

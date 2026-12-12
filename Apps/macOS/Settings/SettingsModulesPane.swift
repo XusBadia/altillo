@@ -359,20 +359,6 @@ private struct SettingsEarsRow: View {
     }
 }
 
-private struct SettingsListHeader: View {
-    let text: LocalizedStringKey
-
-    init(_ text: LocalizedStringKey) { self.text = text }
-
-    var body: some View {
-        Text(text)
-            .font(Desvan.Typeface.rounded(11, weight: .semibold))
-            .foregroundStyle(Desvan.Palette.paperTertiary)
-            .textCase(.uppercase)
-            .padding(.top, 2)
-    }
-}
-
 /// One module: its icon on kraft, its name, what it does, and the switch that puts it in the notch.
 struct SettingsModuleRow: View {
     let module: NotchModule

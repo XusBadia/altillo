@@ -33,6 +33,7 @@ struct DragOutSafetyTests {
 
     @Test func destinationReturningEveryBitDoesNotTrashTheOriginal() async throws {
         let url = try makeFile()
+        defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
         let item = ShelfItem(kind: .file(url, isOwnedCopy: false), displayName: "original.txt")
         let all: NSDragOperation = [.copy, .move, .link, .generic, .delete]
 
@@ -44,6 +45,7 @@ struct DragOutSafetyTests {
 
     @Test func movedFileLeavesTheShelf() async throws {
         let url = try makeFile()
+        defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
         let item = ShelfItem(kind: .file(url, isOwnedCopy: false), displayName: "original.txt")
         try FileManager.default.moveItem(at: url, to: url.deletingLastPathComponent().appending(path: "moved.txt"))
 
@@ -62,6 +64,7 @@ struct DragOutSafetyTests {
 
     @Test func cancelledDragKeepsEverything() async throws {
         let url = try makeFile()
+        defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
         let item = ShelfItem(kind: .file(url, isOwnedCopy: false), displayName: "original.txt")
         #expect(await departed([item], after: []).isEmpty)
     }
@@ -77,7 +80,9 @@ struct DragOutSafetyTests {
 
     @Test func multiItemMoveRemovesOnlyTheFileThatActuallyMoved() async throws {
         let movedURL = try makeFile()
+        defer { try? FileManager.default.removeItem(at: movedURL.deletingLastPathComponent()) }
         let keptURL = try makeFile()
+        defer { try? FileManager.default.removeItem(at: keptURL.deletingLastPathComponent()) }
         let moved = ShelfItem(kind: .file(movedURL, isOwnedCopy: false), displayName: "moved.txt")
         let kept = ShelfItem(kind: .file(keptURL, isOwnedCopy: false), displayName: "kept.txt")
         try FileManager.default.moveItem(

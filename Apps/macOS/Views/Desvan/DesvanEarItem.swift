@@ -10,8 +10,11 @@ struct DesvanEarItemView: View {
     let model: NotchModel
 
     var body: some View {
+        let label = NotchActivityLogic.earLabel(for: item)
         content
-            .help(NotchActivityLogic.earHelp(for: item, now: model.ears.clock))
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(label)
+            .help(label)
     }
 
     @ViewBuilder
@@ -23,8 +26,6 @@ struct DesvanEarItemView: View {
                     .frame(width: EarMetrics.Glyph.hand)
                 title(request.agentName, color: Desvan.Palette.bulb)
             }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(NotchActivityLogic.accessibilityLabel(for: .agentRequest(request), now: .now))
         case let .agents(counts):
             HStack(spacing: EarMetrics.spacing) {
                 Group {
@@ -37,8 +38,6 @@ struct DesvanEarItemView: View {
                     .lineLimit(1)
                     .fixedSize()
             }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(AgentsLogic.earAccessibilityLabel(counts))
         case let .event(event, label):
             DesvanEventEar(event: event, label: label)
         case let .playback(playback):
@@ -49,8 +48,6 @@ struct DesvanEarItemView: View {
                 DesvanEqualiser(isPlaying: true, height: 11)
                     .frame(width: EarMetrics.Glyph.equaliser)
             }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(NotchActivityLogic.accessibilityLabel(for: .playback(playback), now: .now))
         case let .usage(usage, isStale):
             HStack(spacing: EarMetrics.spacing) {
                 DesvanRing(value: usage.fraction, lineWidth: 2.4)
@@ -62,19 +59,13 @@ struct DesvanEarItemView: View {
                 if !usage.providerName.isEmpty { name(usage.providerName) }
             }
             .opacity(isStale ? 0.55 : 1)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(NotchActivityLogic.accessibilityLabel(for: .usage(usage), now: .now))
         case let .timer(timer):
             HStack(spacing: EarMetrics.spacing) {
                 DesvanTimerEar(signal: timer)
                 if !timer.label.isEmpty { name(timer.label) }
             }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(NotchActivityLogic.accessibilityLabel(for: .timer(timer), now: .now))
         case let .home(home):
-            DesvanHomeEar(signal: home, now: model.home.clock, showsName: true)
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(HomeEarLogic.sentence(home, now: model.home.clock))
+            DesvanHomeEar(signal: home, showsName: true)
         case let .shelf(count):
             DesvanShelfCount(count: count)
         case let .quiet(content):
@@ -87,8 +78,6 @@ struct DesvanEarItemView: View {
                 }
             }
             .frame(width: EarMetrics.Glyph.quiet)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(content.title)
         }
     }
 
@@ -159,8 +148,6 @@ struct DesvanEventEar: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(NotchActivityLogic.eventAccessibilityLabel(event, label: label))
     }
 }
 

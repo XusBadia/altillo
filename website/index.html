@@ -657,7 +657,10 @@
       <span class="aurio__halo" aria-hidden="true"></span>
       <span class="aurio__stage">
         <img class="aurio__img aurio__img--base" src="/media/aurio-mascot.webp" alt="" width="1448" height="1086" loading="lazy" decoding="async">
-        <img class="aurio__img aurio__img--wink" src="/media/aurio-mascot-wink.webp" alt="" width="1448" height="1086" loading="lazy" decoding="async">
+        <picture>
+          <source media="(hover: hover) and (pointer: fine)" srcset="/media/aurio-mascot-wink.webp">
+          <img class="aurio__img aurio__img--wink" src="/media/aurio-mascot.webp" alt="" width="1448" height="1086" loading="lazy" decoding="async">
+        </picture>
       </span>
     </a>
   </div>

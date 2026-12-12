@@ -9,7 +9,7 @@ import Testing
 struct AgentHookInstallerTests {
     /// A fake home with `~/.claude` and `~/.codex`, Altillo's support directory and an executable stand-in for the
     /// embedded `altillo-hook`.
-    struct Sandbox {
+    final class Sandbox {
         let root: URL
         let environment: AgentHookEnvironment
         let fakeHook: URL
@@ -32,6 +32,8 @@ struct AgentHookInstallerTests {
             try fileManager.setAttributes([.posixPermissions: 0o755], ofItemAtPath: fakeHook.path)
             if linkHook { _ = AgentHookInstaller.linkStableHook(to: fakeHook, environment: environment) }
         }
+
+        deinit { try? FileManager.default.removeItem(at: root) }
 
         func installer(wait: Int = 120) -> AgentHookInstaller {
             AgentHookInstaller(environment: environment, wait: wait)

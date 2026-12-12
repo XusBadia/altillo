@@ -44,12 +44,14 @@ enum AgentsLogic {
     /// Waiting for the user first (a permission before a question, the one that will give up soonest first), then
     /// working, then quiet ones, then finished or failed; the most recent first within each group.
     static func ordered(_ sessions: [AgentSession]) -> [AgentSession] {
-        sessions.sorted { lhs, rhs in
-            let (left, right) = (rank(lhs.phase), rank(rhs.phase))
-            if left != right { return left < right }
-            if lhs.phase == .waitingPermission, let a = deadline(lhs), let b = deadline(rhs), a != b { return a < b }
-            return lhs.lastActivity > rhs.lastActivity
-        }
+        sessions.sorted(by: comesBefore)
+    }
+
+    private static func comesBefore(_ lhs: AgentSession, _ rhs: AgentSession) -> Bool {
+        let (left, right) = (rank(lhs.phase), rank(rhs.phase))
+        if left != right { return left < right }
+        if lhs.phase == .waitingPermission, let a = deadline(lhs), let b = deadline(rhs), a != b { return a < b }
+        return lhs.lastActivity > rhs.lastActivity
     }
 
     private static func rank(_ phase: AgentPhase) -> Int {
@@ -69,9 +71,8 @@ enum AgentsLogic {
 
     /// The session the big card is about: the one the user picked if it still needs them, else the first waiting.
     static func featured(in sessions: [AgentSession], preferring id: AgentSession.ID? = nil) -> AgentSession? {
-        let ordered = ordered(sessions)
-        if let id, let picked = ordered.first(where: { $0.id == id && $0.phase.needsUser }) { return picked }
-        return ordered.first { $0.phase.needsUser }
+        if let id, let picked = sessions.first(where: { $0.id == id && $0.phase.needsUser }) { return picked }
+        return sessions.lazy.filter { $0.phase.needsUser }.min(by: comesBefore)
     }
 
     struct Counts: Equatable, Sendable {
@@ -82,7 +83,10 @@ enum AgentsLogic {
     }
 
     static func counts(_ sessions: [AgentSession]) -> Counts {
-        Counts(waiting: sessions.count { $0.phase.needsUser }, working: sessions.count { $0.phase == .working })
+        sessions.reduce(into: Counts(waiting: 0, working: 0)) { counts, session in
+            if session.phase.needsUser { counts.waiting += 1 }
+            if session.phase == .working { counts.working += 1 }
+        }
     }
 
     /// The header's summary: "1 knocking · 2 working", or nil when nobody is doing anything.

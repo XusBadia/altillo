@@ -3,6 +3,7 @@ import CryptoKit
 import Foundation
 import ImageIO
 import Observation
+import Synchronization
 import UniformTypeIdentifiers
 import Vision
 
@@ -40,7 +41,8 @@ final class ClipboardImages {
     @ObservationIgnored private var blobs: [String: Data] = [:]
     /// PNGs queued to be written, readable until they're on disk (the section may stop and start again first).
     @ObservationIgnored private var pendingWrites: [String: Data] = [:]
-    @ObservationIgnored private var making: Set<String> = []
+    @ObservationIgnored private var loading: [String: Task<Data?, Never>] = [:]
+    @ObservationIgnored private var making: [String: Task<Void, Never>] = [:]
     /// The PNGs on disk (or queued to be), so nothing on the main thread has to look.
     @ObservationIgnored private var onDisk: Set<String>?
     /// The folder was deleted (or queued to be) and nothing has been written since.
@@ -100,19 +102,63 @@ final class ClipboardImages {
         blobs[image.hash] = png
     }
 
-    /// The PNG, from memory or (a history kept after quitting) from disk; nil once it's gone.
+    func cachedData(for image: ClipboardImage) -> Data? {
+        blobs[image.hash] ?? pendingWrites[image.hash]
+    }
+
+    /// Synchronous access for pasteboard and drag operations that need the bytes immediately.
     func data(for image: ClipboardImage) -> Data? {
-        if let data = blobs[image.hash] ?? pendingWrites[image.hash] { return data }
+        if let data = cachedData(for: image) { return data }
         guard diskIndex().contains(image.hash),
-              let data = try? Data(contentsOf: url(for: image.hash)),
-              Self.hash(of: data) == image.hash else { return nil }
+              let data = Self.read(image, from: url(for: image.hash)) else { return nil }
         blobs[image.hash] = data
+        return data
+    }
+
+    /// Thumbnail and OCR work can wait for disk I/O and hash verification off the main actor.
+    func loadData(for image: ClipboardImage) async -> Data? {
+        if let data = cachedData(for: image) { return data }
+        guard diskIndex().contains(image.hash) else { return nil }
+        let file = url(for: image.hash)
+        // Opening the history during OCR can request the same PNG for a thumbnail.
+        let load = loading[image.hash] ?? Task.detached { Self.read(image, from: file) }
+        loading[image.hash] = load
+        let data = await load.value
+        if loading[image.hash] == load { loading[image.hash] = nil }
+        guard !Task.isCancelled, diskIndex().contains(image.hash), let data else { return nil }
+        blobs[image.hash] = data
+        return data
+    }
+
+    nonisolated private static func read(_ image: ClipboardImage, from file: URL) -> Data? {
+        guard let data = try? Data(contentsOf: file), data.count == image.byteCount,
+              data.count <= maxBytes, hash(of: data) == image.hash else { return nil }
         return data
     }
 
     /// In memory or on disk, without touching the disk (safe in a view's body).
     func has(_ image: ClipboardImage) -> Bool {
         blobs[image.hash] != nil || diskIndex().contains(image.hash)
+    }
+
+    /// On relaunch, a saved image can be removed before its first thumbnail has loaded. Read those PNGs
+    /// on the serial disk queue before the deletion queued by retain(). Only an immediate Undo needs to wait.
+    func prepareUndo(for images: [ClipboardImage]) -> (@MainActor () -> Void)? {
+        let cold = images.filter { blobs[$0.hash] == nil && diskIndex().contains($0.hash) }
+        guard !cold.isEmpty else { return nil }
+        let saved = Mutex<[String: Data]>([:])
+        disk.async { [folder] in
+            for image in cold {
+                if let data = Self.read(image, from: Self.url(for: image.hash, in: folder)) {
+                    saved.withLock { $0[image.hash] = data }
+                }
+            }
+        }
+        return { [weak self] in
+            guard let self else { return }
+            flush()
+            blobs.merge(saved.withLock { $0 }) { current, _ in current }
+        }
     }
 
     /// Keeps in memory only the images in `memory` (the history plus whatever Undo can still put back) and, when
@@ -134,7 +180,7 @@ final class ClipboardImages {
         for hash in deletes { pendingWrites[hash] = nil }
         let folder = folder
         let written = writes.map(\.0)
-        disk.async {
+        disk.async { [weak self] in
             do {
                 try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true,
                                                         attributes: [.posixPermissions: 0o700])
@@ -151,6 +197,10 @@ final class ClipboardImages {
 
     /// Memory only (the disk is left as it is).
     func retainInMemory(_ memory: Set<String>) {
+        for (hash, task) in making where !memory.contains(hash) {
+            task.cancel()
+            making[hash] = nil
+        }
         blobs = blobs.filter { memory.contains($0.key) }
         if thumbnails.keys.contains(where: { !memory.contains($0) }) {
             thumbnails = thumbnails.filter { memory.contains($0.key) }
@@ -262,17 +312,16 @@ final class ClipboardImages {
 
     /// The slip's thumbnail, or nil while it's being made (the view updates when it's ready).
     func thumbnail(for image: ClipboardImage) -> NSImage? {
-        if let thumbnail = thumbnails[image.hash] { return thumbnail }
-        guard !making.contains(image.hash), let data = data(for: image) else { return nil }
-        making.insert(image.hash)
         let hash = image.hash
-        Task.detached(priority: .userInitiated) {
-            let made = Self.makeThumbnail(data)
-            await MainActor.run {
-                self.making.remove(hash)
-                guard let made, self.blobs[hash] != nil else { return }
-                self.thumbnails[hash] = NSImage(cgImage: made, size: .zero)
-            }
+        if let thumbnail = thumbnails[hash] { return thumbnail }
+        guard making[hash] == nil, has(image) else { return nil }
+        making[hash] = Task(priority: .userInitiated) { [weak self] in
+            guard let self, !Task.isCancelled else { return }
+            defer { if !Task.isCancelled { making[hash] = nil } }
+            guard let data = await loadData(for: image), !Task.isCancelled else { return }
+            let made = await Task.detached(priority: .userInitiated) { Self.makeThumbnail(data) }.value
+            guard !Task.isCancelled, let made else { return }
+            thumbnails[hash] = NSImage(cgImage: made, size: .zero)
         }
         return nil
     }

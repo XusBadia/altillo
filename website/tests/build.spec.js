@@ -6,6 +6,49 @@ import { watch } from "./helpers.js";
 
 const dist = fileURLToPath(new URL("../dist/", import.meta.url));
 
+async function checkDocumentTable(page) {
+  const region = page.getByRole("region").filter({ has: page.getByRole("table") });
+  await expect(region).toHaveAccessibleName(/\S/);
+  await expect(region).toHaveAttribute("tabindex", "0");
+  await expect(region.getByRole("columnheader")).toHaveCount(3);
+  await expect(region.getByRole("rowheader")).toHaveCount(await region.locator("tbody tr").count());
+  const targets = page.locator(".languages a, sup a");
+  expect(await targets.evaluateAll((links) => links.every((link) => {
+    const { width, height } = link.getBoundingClientRect();
+    return width >= 24 && height >= 24;
+  }))).toBe(true);
+  // Exercise keyboard input in a narrow desktop window, and the same overflow on touch devices.
+  const viewport = page.viewportSize();
+  const desktop = viewport.width >= 600;
+  if (desktop) await expect(page.locator("#table-hint")).toBeHidden();
+  if (desktop) await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.locator("#table-hint")).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  expect(await region.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+  await region.scrollIntoViewIfNeeded();
+  await region.focus();
+  await expect(region).toBeFocused();
+  if (desktop) {
+    // WebKit can coalesce a zero-duration press before the next scroll frame.
+    await page.keyboard.down("ArrowRight");
+    try {
+      await expect.poll(() => region.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
+    } finally {
+      await page.keyboard.up("ArrowRight");
+    }
+  }
+  // The final column should be readable alongside its row heading after scrolling all the way across.
+  const fits = await region.evaluate((el) => {
+    el.scrollLeft = el.scrollWidth;
+    const row = el.querySelector("tbody tr");
+    const label = row.firstElementChild.getBoundingClientRect();
+    const value = row.lastElementChild.getBoundingClientRect();
+    return label.left >= el.getBoundingClientRect().left && value.left >= label.right - 1;
+  });
+  expect(fits).toBe(true);
+  if (desktop) await page.setViewportSize(viewport);
+}
+
 test.describe("privacy pages", () => {
   for (const [path, lang, h1, back] of [
     ["/privacy/", "en", "Your things stay on your Mac.", "/"],
@@ -26,6 +69,7 @@ test.describe("privacy pages", () => {
       for (const href of ["/privacy/", "/es/privacidad/", "/ca/privadesa/"]) await expect(page.locator(`.languages a[href="${href}"]`)).toHaveCount(1);
       await expect(page.locator(`.languages a[aria-current="page"]`)).toHaveAttribute("href", path);
       await expect(page.locator('link[rel="alternate"][hreflang="ca"]')).toHaveAttribute("href", "https://altillo.app/ca/privadesa/");
+      await checkDocumentTable(page);
       await page.waitForLoadState("networkidle");
       expect(problems).toEqual([]);
     });
@@ -52,6 +96,7 @@ test.describe("NotchNook alternative pages", () => {
       // A three-column comparison, and every footnote points at a listed source.
       await expect(page.locator("table.compare thead th")).toHaveCount(3);
       expect(await page.locator("table.compare tbody tr").count()).toBeGreaterThan(10);
+      await checkDocumentTable(page);
       const refs = await page.locator("sup a").evaluateAll((as) => [...new Set(as.map((a) => a.getAttribute("href")))]);
       expect(refs.length).toBeGreaterThan(2);
       for (const r of refs) await expect(page.locator(`.sources li${r} a[href^="https://"]`)).toHaveCount(1);

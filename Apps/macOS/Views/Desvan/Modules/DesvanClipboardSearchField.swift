@@ -80,7 +80,7 @@ struct DesvanUtilitySearchField: View {
 struct DesvanListKeys: ViewModifier {
     /// Return true when the key was used.
     let onMove: (Int) -> Bool
-    let onReturn: () -> Bool
+    let onReturn: (_ plain: Bool) -> Bool
 
     @State private var monitor: Any?
 
@@ -96,14 +96,15 @@ struct DesvanListKeys: ViewModifier {
         monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
             guard event.window is NotchPanel else { return event }
             let flags = event.modifierFlags.intersection([.command, .option, .control, .shift])
-            guard flags.isEmpty else { return event }
             let keyCode = event.keyCode
             let used = MainActor.assumeIsolated { () -> Bool in
+                // Leave buttons and input-method composition in control of their own keys.
+                guard let editor = event.window?.firstResponder as? NSTextView, !editor.hasMarkedText() else { return false }
                 switch keyCode {
-                case 126: move(-1) // ↑
-                case 125: move(1) // ↓
-                case 36, 76: submit() // Return, Enter
-                default: false
+                case 126: return flags.isEmpty && move(-1) // ↑
+                case 125: return flags.isEmpty && move(1) // ↓
+                case 36, 76: return (flags.isEmpty || flags == .shift) && submit(flags == .shift)
+                default: return false
                 }
             }
             return used ? nil : event

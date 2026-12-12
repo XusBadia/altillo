@@ -128,7 +128,7 @@ enum NotchActivityLogic {
             }
             return String(localized: "\(request.agentName) is waiting for you")
         case let .imminentEvent(event):
-            return eventAccessibilityLabel(event, label: EarsLogic.label(for: event, now: now))
+            return eventAccessibilityLabel(title: event.title, label: EarsLogic.label(for: event, now: now))
         case let .playback(playback):
             let title = playback.title.isEmpty ? playback.appName : playback.title
             if playback.artist.isEmpty { return String(localized: "Now playing: \(title)") }
@@ -140,33 +140,34 @@ enum NotchActivityLogic {
             if timer.isRinging { return String(localized: "\(name): time's up") }
             return String(localized: "\(name) rings at \(timer.endsAt.formatted(date: .omitted, time: .shortened))")
         case let .home(home):
-            return HomeEarLogic.sentence(home, now: now)
+            return HomeEarLogic.sentence(home)
         case .rest:
             return String(localized: "Nothing going on")
         }
     }
 
     /// What VoiceOver reads for an event ear.
-    static func eventAccessibilityLabel(_ event: EarEvent, label: EarsLogic.EventLabel) -> String {
-        let name = event.title.isEmpty ? String(localized: "Next event") : event.title
+    static func eventAccessibilityLabel(title: String, label: EarsLogic.EventLabel) -> String {
+        let name = title.isEmpty ? String(localized: "Next event") : title
         switch label {
         case .now: return String(localized: "\(name) is starting now")
+        case .countdown(1): return String(localized: "\(name) in 1 minute")
         case let .countdown(minutes): return String(localized: "\(name) in \(minutes) minutes")
         case let .at(date): return String(localized: "\(name) at \(date.formatted(date: .omitted, time: .shortened))")
         }
     }
 
-    /// The tooltip over a resting ear: the whole sentence, for when its title was cut short.
-    static func earHelp(for item: EarItem, now: Date) -> String {
+    /// One full sentence for the tooltip and VoiceOver, even when the visible title is truncated.
+    static func earLabel(for item: EarItem) -> String {
         switch item {
-        case let .agentRequest(request): accessibilityLabel(for: .agentRequest(request), now: now)
+        case let .agentRequest(request): accessibilityLabel(for: .agentRequest(request), now: .now)
         case let .agents(counts): AgentsLogic.earAccessibilityLabel(counts)
-        case let .event(event, label): eventAccessibilityLabel(event, label: label)
-        case let .playback(playback): accessibilityLabel(for: .playback(playback), now: now)
-        case let .usage(usage, _): accessibilityLabel(for: .usage(usage), now: now)
-        case let .timer(timer): accessibilityLabel(for: .timer(timer), now: now)
-        case let .home(home): HomeEarLogic.sentence(home, now: now)
-        case let .shelf(count): String(localized: "\(count) items on the shelf")
+        case let .event(event, label): eventAccessibilityLabel(title: event.title, label: label)
+        case let .playback(playback): accessibilityLabel(for: .playback(playback), now: .now)
+        case let .usage(usage, _): accessibilityLabel(for: .usage(usage), now: .now)
+        case let .timer(timer): accessibilityLabel(for: .timer(timer), now: .now)
+        case let .home(home): HomeEarLogic.sentence(home)
+        case let .shelf(count): String(localized: "\(NotchFormat.things(count)) on the shelf")
         case let .quiet(content): content.title
         }
     }

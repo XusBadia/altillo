@@ -1,5 +1,7 @@
 import CoreGraphics
 import Foundation
+import Observation
+import Synchronization
 import Testing
 @testable import Altillo
 import AltilloCore
@@ -39,9 +41,7 @@ struct ContextualActivityTests {
         settings.earsVisibility = .withActivity
         let model = NotchModel(settings: settings)
         model.nowPlaying.permission = { _ in .undetermined }
-        model.ears.now = { self.now }
-        model.ears.fetchEvents = { events }
-        model.ears.update(left: settings.leftEar, right: settings.rightEar, modules: settings.modules)
+        model.ears.display(EarsLogic.relevantEvent(in: events, now: now), at: now)
         return model
     }
 
@@ -108,13 +108,13 @@ struct ContextualActivityTests {
     @Test func pausingGivesTheEarBackToWhatWasThere() {
         let model = makeModel(events: [event(in: 40)])
         #expect(model.contextualActivity == .rest)
-        #expect(!model.ears.showsEars(for: model))
+        #expect(model.earsArrangement.isEmpty)
         model.nowPlaying.receive(state: "Playing", track: .init(title: "Teardrop", artist: "Massive Attack"), from: .spotify)
         #expect(model.contextualActivity == .playback(song))
-        #expect(model.ears.showsEars(for: model))
+        #expect(!model.earsArrangement.isEmpty)
         model.nowPlaying.receive(state: "Paused", track: nil, from: .spotify)
         #expect(model.contextualActivity == .rest)
-        #expect(!model.ears.showsEars(for: model))
+        #expect(model.earsArrangement.isEmpty)
         model.nowPlaying.receive(state: "Playing", track: nil, from: .spotify)
         #expect(model.contextualActivity == .playback(song), "resuming brings the same song back")
     }
@@ -124,7 +124,6 @@ struct ContextualActivityTests {
         model.nowPlaying.receive(state: "Playing", track: .init(title: "Teardrop", artist: "Massive Attack"), from: .spotify)
         #expect(model.contextualActivity == .imminentEvent(event(in: 10)))
         model.settings.modules.removeAll { $0 == .calendar }
-        model.ears.update(left: .automatic, right: .shelf, modules: model.settings.modules)
         #expect(model.contextualActivity == .playback(song))
     }
 
@@ -195,9 +194,14 @@ struct ContextualActivityTests {
     }
 
     @Test func theContextualEarOnlyGrowsEarsWhenSomethingMatters() {
-        #expect(!EarsLogic.showsEars(left: .automatic, right: .none, visibility: .withActivity) { _ in false })
-        #expect(EarsLogic.showsEars(left: .automatic, right: .none, visibility: .withActivity) { $0 == .automatic })
-        #expect(EarsLogic.showsEars(left: .automatic, right: .none, visibility: .always) { _ in false })
+        let model = makeModel()
+        model.settings.rightEar = .none
+        #expect(model.earsArrangement.isEmpty)
+        model.settings.earsVisibility = .always
+        #expect(model.earsArrangement.left == .quiet(.automatic))
+        model.settings.earsVisibility = .withActivity
+        model.nowPlaying.receive(state: "Playing", track: .init(title: song.title, artist: song.artist), from: .spotify)
+        #expect(model.earsArrangement.left == .playback(song))
     }
 
     @Test func theShelfCountStaysOnTheRight() {
@@ -213,18 +217,25 @@ struct ContextualActivityTests {
         let model = makeModel()
         model.settings.leftEar = .nextEvent
         model.settings.rightEar = .shelf
-        model.ears.update(left: .nextEvent, right: .shelf, modules: model.settings.modules)
 
+        let changed = Mutex(false)
+        withObservationTracking {
+            _ = NotchChrome(model: model)
+        } onChange: {
+            changed.withLock { $0 = true }
+        }
         model.nowPlaying.receive(state: "Playing", track: .init(title: "Teardrop", artist: "Massive Attack"),
                                  from: .spotify)
-        #expect(!model.ears.showsEars(for: model),
+        #expect(!changed.withLock { $0 }, "unrelated playback never invalidates the closed notch")
+        #expect(model.earsArrangement.isEmpty,
                 "an unrelated activity must not replace the explicitly selected next-event ear")
 
         model.shelf = [ShelfItem(kind: .text("hello"), displayName: "hello")]
-        #expect(model.ears.showsEars(for: model), "the selected shelf indicator still shows its own activity")
+        #expect(changed.withLock { $0 })
+        #expect(!model.earsArrangement.isEmpty, "the selected shelf indicator still shows its own activity")
 
         model.settings.leftEar = .none
-        #expect(model.ears.showsEars(for: model), "Nothing remains an explicit empty side")
+        #expect(!model.earsArrangement.isEmpty, "Nothing remains an explicit empty side")
     }
 
     // MARK: - Broadcasts
@@ -299,6 +310,11 @@ struct ContextualActivityTests {
         #expect(NotchActivityLogic.accessibilityLabel(for: .playback(untitled), now: now) == "Now playing: Music")
         #expect(NotchActivityLogic.accessibilityLabel(for: .imminentEvent(event(in: 5)), now: now)
             == "Standup in 5 minutes")
+        #expect(NotchActivityLogic.accessibilityLabel(for: .imminentEvent(event(in: 1)), now: now)
+            == "Standup in 1 minute")
+        #expect(NotchActivityLogic.earLabel(for: .event(event("", in: 1), .countdown(minutes: 1)))
+            == "Next event in 1 minute")
+        #expect(NotchActivityLogic.earLabel(for: .shelf(count: 1)) == "1 thing on the shelf")
         #expect(NotchActivityLogic.accessibilityLabel(for: .imminentEvent(event(in: -1)), now: now)
             == "Standup is starting now")
         #expect(NotchActivityLogic.accessibilityLabel(for: .agentRequest(agent), now: now)

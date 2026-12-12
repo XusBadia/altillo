@@ -27,6 +27,9 @@ import os
 final class AgentHub {
     /// Every known session, most relevant first (waiting for the user, then working, then the rest).
     private(set) var sessions: [AgentSession] = []
+    /// The closed notch only needs these summaries. Transcript edits still update the open session list.
+    private(set) var counts = AgentsLogic.Counts(waiting: 0, working: 0)
+    private(set) var requestSignal: AgentRequestSignal?
 
     /// Shows a peek (a permission asked, a question, a finished turn). Wired by the coordinator.
     @ObservationIgnored var postAlert: (NotchAlert) -> Void = { _ in }
@@ -237,7 +240,7 @@ final class AgentHub {
             guard let link = openCodeLinks[current.id], let openCode else { return .unavailable }
             let id = current.id
             let before = current
-            openCode.prompt(server: link.server, sessionID: current.sessionID, directory: link.directory, text: text) { ok in
+            openCode.prompt(server: link.server, sessionID: current.sessionID, directory: link.directory, text: text) { [weak self] ok in
                 guard !ok else { return }
                 Task { @MainActor [weak self] in
                     // Not delivered: show it waiting again, so the user can retry or go to OpenCode.
@@ -748,7 +751,7 @@ final class AgentHub {
         }
         openCodePermissionGone(requestID, sessionID: sessionID, at: now())
         openCode.replyPermission(server: link.server, requestID: requestID, directory: link.directory,
-                                 decision: decision) { ok in
+                                 decision: decision) { [weak self] ok in
             guard !ok else { return }
             Task { @MainActor [weak self] in self?.openCodeFailed(request, sessionID: sessionID) }
         }
@@ -773,7 +776,7 @@ final class AgentHub {
     func reconcileOpenCode(_ server: OpenCodeMonitor.Server) {
         let directories: [String?] = [nil] + Set(openCodeLinks.values.filter { $0.server == server }
             .compactMap(\.directory)).sorted()
-        openCode?.fetchState(server: server, directories: directories) { states in
+        openCode?.fetchState(server: server, directories: directories) { [weak self] states in
             Task { @MainActor [weak self] in self?.apply(states, from: server) }
         }
     }
@@ -863,7 +866,13 @@ final class AgentHub {
 
     private func publish() {
         let sorted = AgentSessionOrder.sorted(Array(byID.values))
-        if sorted != sessions { sessions = sorted }
+        if sorted != sessions {
+            sessions = sorted
+            let activity = AgentsLogic.counts(sorted)
+            if activity != counts { counts = activity }
+            let request = activity.waiting > 0 ? AgentsLogic.requestSignal(in: sorted) : nil
+            if request != requestSignal { requestSignal = request }
+        }
         scheduleSweep()
         updateActivationObserver()
     }

@@ -23,7 +23,6 @@ final class MailRuleInstaller {
         }
     }
 
-    nonisolated static let ruleName = "Altillo Mail"
     nonisolated static let handlerName = "Altillo Mail.scpt"
     nonisolated static let bridgeName = "Altillo Mail Bridge.scpt"
     nonisolated static let resourceNames = ["AltilloMailRule", "AltilloMailBridge"]

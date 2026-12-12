@@ -6724,6 +6724,23 @@
         }
       }
     },
+    "%@ in 1 minute" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ in 1 minute"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ en 1 minuto"
+          }
+        }
+      }
+    },
     "%@ is asking you something in %@" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -7992,16 +8009,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld iconos"
-          }
-        }
-      }
-    },
-    "%lld items on the shelf" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld elementos en el altillo"
           }
         }
       }
@@ -26470,6 +26477,13 @@
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Filter" } },
         "es" : { "stringUnit" : { "state" : "translated", "value" : "Filtro" } }
+      }
+    },
+    "Show All" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Show All" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Mostrar todo" } }
       }
     },
     "No text here yet." : {

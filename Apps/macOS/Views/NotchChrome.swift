@@ -30,6 +30,8 @@ enum PeekKind: Hashable {
 /// the rest shape is `w + 2 × topRadius` wide and its body lines up with the notch exactly.
 struct NotchChrome: Equatable {
     var face: NotchFace
+    /// The face, its measured width and the rendered content use the same snapshot.
+    let ears: EarsArrangement
     var size: CGSize
     var topRadius: CGFloat
     var bottomRadius: CGFloat
@@ -124,13 +126,6 @@ struct NotchChrome: Equatable {
     static let peekEarWidth: CGFloat = 76
     static let peekLineHeight: CGFloat = 28
 
-    /// Where the open notch's body starts, from the top of the shape: below the band and, when it shows, the
-    /// Drawer and the tab row under it.
-    var contentTop: CGFloat {
-        bandHeight + Self.expandedContentGap
-            + (showsDrawer ? Self.drawerHeight + Self.drawerNavigationHeight + 2 * Self.expandedContentGap : 0)
-    }
-
     /// Horizontal inset of content inside the expanded shape (fillet + breathing room).
     var contentInset: CGFloat { topRadius + 12 }
 
@@ -138,7 +133,9 @@ struct NotchChrome: Equatable {
     init(model: NotchModel) {
         let notch = Self.simulatedNotch ?? model.notchSize
         let hasNotch = model.hasNotch || Self.simulatedNotch != nil
-        let face = Self.face(for: model)
+        let ears = model.state == .idle ? model.earsArrangement : EarsArrangement()
+        self.ears = ears
+        let face = Self.face(for: model, ears: ears)
         self.face = face
         self.hasNotch = hasNotch
         notchWidth = notch.width
@@ -157,7 +154,6 @@ struct NotchChrome: Equatable {
             showsShadow = !hasNotch
             topRadius = 6
             bottomRadius = hasNotch ? 10 : notch.height / 2
-            let ears = model.earsArrangement
             let left = EarMetrics.width(for: ears.left)
             let right = EarMetrics.width(for: ears.right)
             leftEarWidth = left
@@ -239,10 +235,10 @@ struct NotchChrome: Equatable {
     }
 
     @MainActor
-    static func face(for model: NotchModel) -> NotchFace {
+    private static func face(for model: NotchModel, ears: EarsArrangement) -> NotchFace {
         switch model.state {
         case .idle:
-            return showsEars(model) ? .ears : .rest
+            return ears.isEmpty ? .rest : .ears
         case .peek:
             if model.alert != nil, model.scenario == nil || model.scenario?.showsAlert == true { return .peek(.alert) }
             switch model.scenario {
@@ -257,12 +253,5 @@ struct NotchChrome: Equatable {
         case .dropTarget, .open:
             return .expanded
         }
-    }
-
-    /// Ears only appear when there is something to show (PLAN §3): with ears always on, a quiet ear's glyph counts.
-    @MainActor
-    static func showsEars(_ model: NotchModel) -> Bool {
-        if let scenario = model.scenario { return scenario == .idleWithEars || scenario.isAgentWaitingEars }
-        return !model.earsArrangement.isEmpty
     }
 }

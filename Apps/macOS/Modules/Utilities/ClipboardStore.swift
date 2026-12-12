@@ -32,14 +32,17 @@ final class ClipboardStore {
     /// The last clear or deletion, which "Undo" puts back (while it's offered).
     private(set) var undoable: Undoable?
 
-    struct Undoable: Equatable {
+    struct Undoable {
         enum Kind: Equatable { case clear, delete }
         let kind: Kind
-        let snapshot: ClipboardHistory
+        var removed: ClipboardHistory
+        let restoreImages: (@MainActor () -> Void)?
     }
 
     // The section's own UI state, kept here so the notch knows when it must stay open.
-    var query = ""
+    var query = "" {
+        didSet { if query != oldValue { selection = nil } }
+    }
     var isSearchFocused = false
     /// The slip picked with ↑↓ (Return copies it).
     var selection: ClipboardItem.ID?
@@ -68,7 +71,17 @@ final class ClipboardStore {
     var holdsOpen: Bool { isSearchFocused || !query.isEmpty }
 
     /// Only one kind of slip on screen (texts, images or files), or all of them.
-    var kindFilter: ClipboardContent.Kind?
+    var kindFilter: ClipboardContent.Kind? {
+        didSet { if kindFilter != oldValue { selection = nil } }
+    }
+
+    var isFiltering: Bool { kindFilter != nil || !query.isEmpty }
+
+    func resetFilters() {
+        query = ""
+        kindFilter = nil
+        selection = nil
+    }
 
     /// Slips for the current search and filter, in the order the section shows them.
     var visibleItems: [ClipboardItem] { history.matching(query, kind: kindFilter) }
@@ -108,7 +121,8 @@ final class ClipboardStore {
             } else {
                 reading?.cancel()
                 reading = nil
-                for hash in history.imageHashes { history.setRecognizedText(nil, forImage: hash) }
+                history.forgetRecognizedText()
+                undoable?.removed.forgetRecognizedText()
                 changed()
             }
         }
@@ -153,9 +167,10 @@ final class ClipboardStore {
     @ObservationIgnored private var lastChangeCount = 0
     @ObservationIgnored private var ownChangeCount: Int?
     @ObservationIgnored private var copiedReset: Task<Void, Never>?
-    @ObservationIgnored private var undoExpiry: Task<Void, Never>?
+    @ObservationIgnored private(set) var undoExpiry: Task<Void, Never>?
     @ObservationIgnored private var saveTask: Task<Void, Never>?
-    @ObservationIgnored private var reading: Task<Void, Never>?
+    @ObservationIgnored private(set) var reading: Task<Void, Never>?
+    @ObservationIgnored var recognizeText: @Sendable (Data) async -> String = ClipboardImages.recognizeText
     /// The app that was in front until a moment ago, and when it stopped being.
     @ObservationIgnored private var leftApp: (bundleID: String?, at: Date)?
     @ObservationIgnored private var activationObserver: NSObjectProtocol?
@@ -247,13 +262,14 @@ final class ClipboardStore {
         leftApp = nil
         if keepsHistory { saveNow() }
         if !Self.showsDemo { history = ClipboardHistory() }
+        // An expired Undo must never sync the empty in-memory history over the saved image folder.
+        undoExpiry?.cancel()
+        undoExpiry = nil
         undoable = nil
         // Nothing in memory; on disk only what a kept history still points to.
         if Self.showsDemo { images.retainInMemory([]) } else { images.retain(memory: [], disk: diskImages(for: saved)) }
         images.dropScratch()
-        query = ""
-        selection = nil
-        kindFilter = nil
+        resetFilters()
         pastesNextCopy = false
         DiagnosticLog.shared.record("clipboard", "stopped watching")
     }
@@ -352,8 +368,8 @@ final class ClipboardStore {
                                                options: [.urlReadingFileURLsOnly: true]) as? [URL]) ?? []
             guard !urls.isEmpty, urls.count <= ClipboardPrivacy.maxFiles else { return nil }
             // Copied again: the bookmarks the slip has are reused, so a repeat copy costs no disk work.
-            let key = ClipboardContent.files(urls.map { ClipboardFile(url: $0, bookmarked: false) }).dedupeKey
-            if let existing = history.items.first(where: { $0.content.dedupeKey == key }) { return existing.content }
+            let files = ClipboardContent.files(urls.map { ClipboardFile(url: $0, bookmarked: false) })
+            if let existing = history.items.first(where: { $0.content.isSameCopy(as: files) }) { return existing.content }
             return .files(urls.enumerated().map { index, url in
                 ClipboardFile(url: url, bookmarked: index < ClipboardPrivacy.maxBookmarkedFiles)
             })
@@ -371,23 +387,26 @@ final class ClipboardStore {
 
     /// Reads the words in the images not read yet, one at a time, off the main thread. Each result lands on every
     /// slip showing that image (and is saved with a kept history).
-    func readTextInImages() {
-        guard readsTextInImages, reading == nil,
-              let image = history.items.compactMap(\.image).first(where: { $0.recognizedText == nil }) else { return }
-        guard let png = images.data(for: image) else {
-            // Its PNG is gone for good: don't try it again. (Unreadable just now: leave it for next time.)
-            guard !images.has(image) else { return }
-            history.setRecognizedText("", forImage: image.hash)
-            readTextInImages()
-            return
-        }
-        reading = Task { [weak self] in
-            let text = await ClipboardImages.recognizeText(in: png)
-            guard !Task.isCancelled, let self else { return }
-            self.reading = nil
-            self.history.setRecognizedText(text, forImage: image.hash)
-            self.changed()
-            self.readTextInImages()
+    private func readTextInImages() {
+        guard readsTextInImages, reading == nil, history.items.contains(where: { $0.image != nil }) else { return }
+        reading = Task { [weak self, images, recognizeText] in
+            // A damaged or temporarily inaccessible PNG must not block all the other images.
+            var skipped: Set<String> = []
+            while let image = self?.history.items.lazy.compactMap(\.image).first(where: {
+                $0.recognizedText == nil && !skipped.contains($0.hash)
+            }) {
+                guard !Task.isCancelled else { return }
+                guard let png = await images.loadData(for: image) else {
+                    skipped.insert(image.hash)
+                    continue
+                }
+                guard !Task.isCancelled else { return }
+                let text = await recognizeText(png)
+                guard !Task.isCancelled, let self else { return }
+                history.setRecognizedText(text, forImage: image.hash)
+                changed()
+            }
+            if !Task.isCancelled { self?.reading = nil }
         }
     }
 
@@ -399,7 +418,7 @@ final class ClipboardStore {
     /// Drops every PNG the history (and Undo) no longer points to, from memory and disk alike. Design reviews
     /// (`-demoClipboard`) never touch the disk.
     private func syncImages() {
-        let memory = history.imageHashes.union(undoable?.snapshot.imageHashes ?? [])
+        let memory = history.imageHashes.union(undoable?.removed.imageHashes ?? [])
         if Self.showsDemo {
             images.retainInMemory(memory)
         } else {
@@ -473,10 +492,9 @@ final class ClipboardStore {
     }
 
     func delete(_ item: ClipboardItem) {
-        let before = history
-        guard history.remove(item.id) != nil else { return }
+        guard let removed = history.remove(item.id) else { return }
         if selection == item.id { selection = nil }
-        offerUndo(.delete, snapshot: before)
+        offerUndo(.delete, removed: [removed])
         changed()
     }
 
@@ -488,32 +506,35 @@ final class ClipboardStore {
     }
 
     func clear() {
-        guard !history.recent.isEmpty else { return }
-        let before = history
+        let removed = history.recent
+        guard !removed.isEmpty else { return }
         history.clear()
         selection = nil
-        offerUndo(.clear, snapshot: before)
+        offerUndo(.clear, removed: removed)
         changed()
     }
 
     func undo() {
         guard let undoable else { return }
-        history = undoable.snapshot
+        undoable.restoreImages?()
+        history.restore(undoable.removed.items)
         self.undoable = nil
         undoExpiry?.cancel()
+        undoExpiry = nil
         changed()
         // An image thrown away while it was being read comes back unread.
         readTextInImages()
     }
 
-    private func offerUndo(_ kind: Undoable.Kind, snapshot: ClipboardHistory) {
-        undoable = Undoable(kind: kind, snapshot: snapshot)
-        syncImages()
+    private func offerUndo(_ kind: Undoable.Kind, removed: [ClipboardItem]) {
+        let restoreImages = keepsHistory ? images.prepareUndo(for: removed.compactMap(\.image)) : nil
+        undoable = Undoable(kind: kind, removed: ClipboardHistory(items: removed), restoreImages: restoreImages)
         undoExpiry?.cancel()
         undoExpiry = Task { @MainActor [weak self] in
             try? await Task.sleep(for: .seconds(8))
             guard !Task.isCancelled else { return }
             self?.undoable = nil
+            self?.undoExpiry = nil
             self?.syncImages()
         }
     }
@@ -521,22 +542,24 @@ final class ClipboardStore {
     // MARK: - Keyboard
 
     /// ↑ / ↓ through the slips on screen (`offset` -1 / +1), starting from the top.
-    func moveSelection(_ offset: Int) {
+    @discardableResult
+    func moveSelection(_ offset: Int) -> Bool {
         let items = visibleItems
-        guard !items.isEmpty else { selection = nil; return }
+        guard !items.isEmpty else { selection = nil; return false }
         guard let current = selection, let index = items.firstIndex(where: { $0.id == current }) else {
             selection = offset > 0 ? items.first?.id : items.last?.id
-            return
+            return true
         }
         selection = items[min(max(index + offset, 0), items.count - 1)].id
+        return true
     }
 
-    /// Return: copies the picked slip, or the first match of a search.
-    @discardableResult
-    func copySelection() -> ClipboardItem? {
+    /// Return in a search copies the first match unless the user selected a specific slip.
+    var itemForReturn: ClipboardItem? {
+        guard selection != nil || (isSearchFocused && query.contains(where: { !$0.isWhitespace })) else { return nil }
         let items = visibleItems
-        guard let item = items.first(where: { $0.id == selection }) ?? items.first, copy(item) else { return nil }
-        return item
+        if let selection { return items.first { $0.id == selection } }
+        return items.first
     }
 
     // MARK: - Saving

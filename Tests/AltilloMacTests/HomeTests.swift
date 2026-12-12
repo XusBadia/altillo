@@ -1,6 +1,8 @@
 import AltilloHome
 import AppKit
 import Foundation
+import Observation
+import Synchronization
 import Testing
 @testable import Altillo
 
@@ -489,13 +491,12 @@ struct HomeTests {
         let now = Date(timeIntervalSince1970: 2_000_000_000)
         let door = Self.sensor("binary_sensor.front", deviceClass: "door", open: true, since: now.addingTimeInterval(-12 * 60))
         let entities = [door.id: door]
-        #expect(HomeEarLogic.signal(entities: entities, watched: [door.id], zone: nil, now: now)
-            == .leftOpen(name: "Front door", deviceClass: "door", since: door.state.lastChanged!))
-        #expect(HomeEarLogic.minutes(since: door.state.lastChanged!, now: now) == 12)
+        #expect(HomeEarLogic.status(entities: entities, watched: [door.id], zone: nil, now: now).signal
+            == .leftOpen(name: "Front door", deviceClass: "door", minutes: 12))
         // Not watched: not mentioned.
-        #expect(HomeEarLogic.signal(entities: entities, watched: [], zone: nil, now: now) == nil)
+        #expect(HomeEarLogic.status(entities: entities, watched: [], zone: nil, now: now).signal == nil)
         // Next words: the next minute.
-        #expect(HomeEarLogic.nextChange(entities: entities, watched: [door.id], now: now)
+        #expect(HomeEarLogic.status(entities: entities, watched: [door.id], now: now).nextChange
             == door.state.lastChanged!.addingTimeInterval(13 * 60))
     }
 
@@ -505,11 +506,43 @@ struct HomeTests {
         let door = Self.sensor("binary_sensor.front", deviceClass: "door", open: true, since: since)
         let closed = Self.sensor("binary_sensor.back", deviceClass: "door", open: false, since: since)
         let entities = [door.id: door, closed.id: closed]
-        #expect(HomeEarLogic.signal(entities: entities, watched: [door.id, closed.id], zone: nil, now: now) == nil)
-        #expect(HomeEarLogic.nextChange(entities: entities, watched: [door.id, closed.id], now: now)
+        #expect(HomeEarLogic.status(entities: entities, watched: [door.id, closed.id], zone: nil, now: now).signal == nil)
+        #expect(HomeEarLogic.status(entities: entities, watched: [door.id, closed.id], now: now).nextChange
             == since.addingTimeInterval(HomeEarLogic.openThreshold))
-        #expect(HomeEarLogic.nextChange(entities: [closed.id: closed], watched: [closed.id], now: now) == nil,
+        #expect(HomeEarLogic.status(entities: [closed.id: closed], watched: [closed.id], now: now).nextChange == nil,
                 "nothing open: no timer at all")
+    }
+
+    @Test func sensorUpdatesOnlyInvalidateTheEarWhenItsMessageChanges() {
+        let (store, service, settings) = makeStore()
+        let start = Date(timeIntervalSince1970: 2_000_000_000)
+        let door = Self.sensor("binary_sensor.front", deviceClass: "door", open: true, since: start - 720)
+        let light = Self.light("light.a")
+        service.add(door)
+        service.add(light)
+        settings.leftEar = .automatic
+        settings.homeFavourites = [door.id.rawValue, light.id.rawValue]
+        store.now = { start }
+        store.setModuleEnabled(true)
+        defer { store.setModuleEnabled(false) }
+        #expect(store.contextualSignal != nil)
+        let changed = Mutex(false)
+        withObservationTracking {
+            _ = store.contextualSignal
+        } onChange: {
+            changed.withLock { $0 = true }
+        }
+        store.now = { start + 10 }
+        service.add(Self.light("light.a", on: true))
+        store.handle(.statesChanged([light.id]))
+        #expect(!changed.withLock { $0 })
+        store.now = { start + 60 }
+        store.scheduleEar()
+        #expect(changed.withLock { $0 })
+        #expect(store.contextualSignal == .leftOpen(name: "Front door", deviceClass: "door", minutes: 13))
+        store.setFavourite(door.id, false)
+        #expect(store.contextualSignal == nil)
+        #expect(!store.hasScheduledEar)
     }
 
     @Test func storeSchedulesTheEarTimerOnlyWhileADoorIsOpen() {
@@ -530,10 +563,10 @@ struct HomeTests {
         let on1 = Self.light("light.a", on: true), on2 = Self.light("light.b", on: true)
         let off = Self.light("light.c"), helper = Self.light("light.helper", on: true, technical: true)
         var entities = [zone.id: zone, on1.id: on1, on2.id: on2, off.id: off, helper.id: helper]
-        #expect(HomeEarLogic.signal(entities: entities, watched: [], zone: zone.id, now: .now) == .lightsOnWhileAway(count: 2))
+        #expect(HomeEarLogic.status(entities: entities, watched: [], zone: zone.id, now: .now).signal == .lightsOnWhileAway(count: 2))
         entities[zone.id] = Self.zone("1")
-        #expect(HomeEarLogic.signal(entities: entities, watched: [], zone: zone.id, now: .now) == nil)
-        #expect(HomeEarLogic.sentence(.lightsOnWhileAway(count: 3), now: .now) == "3 lights on")
+        #expect(HomeEarLogic.status(entities: entities, watched: [], zone: zone.id, now: .now).signal == nil)
+        #expect(HomeEarLogic.sentence(.lightsOnWhileAway(count: 3)) == "3 lights on")
     }
 
     @Test func homeRanksBelowAgentsAndImminentEventsButAboveMusic() {

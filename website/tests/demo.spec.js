@@ -205,11 +205,16 @@ for (const L of LOCALES) {
       test.skip(page.viewportSize().width < 700, "mouse drag on desktop layouts");
       await gotoPage(page, L.path);
       await waitForDemo(page);
-      await page.locator("#demo").scrollIntoViewIfNeeded();
+      // Start from a fixed viewport so smooth scrolling cannot move the
+      // Empty button between pointerdown and pointerup in WebKit.
+      await centre(page, "#demo");
       await page.locator("#demo .dm-files").click({ position: { x: 4, y: 4 } });
       await page.evaluate(() => window.altilloDemo.show("shelf"));
+      const notch = page.locator("#demo .dm-notch");
+      await waitForFiniteAnimations(notch);
       await page.locator('#demo [data-act="empty"]').click();
       await expect.poll(async () => (await demoState(page)).shelf).toEqual([]);
+      await waitForFiniteAnimations(notch);
 
       const file = page.locator('#demo .dm-file[data-file="proposal"]');
       // Emptying can leave smooth scrolling in progress. Use the locator's
@@ -218,7 +223,7 @@ for (const L of LOCALES) {
       await page.mouse.down();
       // Aim a little under the short, empty panel: it lights up as it's
       // approached, and a lit shelf takes the file.
-      const nb = await page.locator("#demo .dm-notch").boundingBox();
+      const nb = await notch.boundingBox();
       await page.mouse.move(nb.x + nb.width / 2, nb.y + nb.height + 40, { steps: 20 });
       await expect(page.locator("#demo .an-shelf.an-card--lit")).toHaveCount(1);
       await page.mouse.up();

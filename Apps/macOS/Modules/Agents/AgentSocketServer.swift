@@ -83,9 +83,6 @@ final class AgentSocketServer: @unchecked Sendable {
         }
     }
 
-    /// Hooks currently waiting for an answer (tests, diagnostics).
-    var waitingRequestIDs: Set<String> { queue.sync { Set(waiting.keys) } }
-
     // MARK: - Queue-confined
 
     private func acceptPending() {

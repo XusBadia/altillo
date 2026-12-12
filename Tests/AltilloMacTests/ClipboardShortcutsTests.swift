@@ -27,8 +27,11 @@ struct ClipboardShortcutsTests {
     private static func makeStore(
         frontmost: String? = "com.apple.TextEdit",
         defaults: UserDefaults = makeDefaults(),
-        archive: ClipboardArchive = scratchArchive()
+        archive: ClipboardArchive = scratchArchive(),
+        withVision: Bool = false
     ) -> (ClipboardStore, NSPasteboard) {
+        // Only the recognition test needs to spin up Vision. Other image tests exercise storage and copying.
+        if !withVision { defaults.set(false, forKey: ClipboardStore.readsTextInImagesKey) }
         let pasteboard = NSPasteboard.withUniqueName()
         let store = ClipboardStore(pasteboard: pasteboard, defaults: defaults, archive: archive,
                                    frontmostBundleID: { frontmost })
@@ -346,8 +349,9 @@ struct ClipboardShortcutsTests {
         let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: width, pixelsHigh: height, bitsPerSample: 8,
                                    samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB,
                                    bytesPerRow: 0, bitsPerPixel: 0)!
-        rep.setColor(NSColor(red: CGFloat(seed % 7) / 7, green: 0.4, blue: CGFloat(seed % 5) / 5, alpha: 1), atX: 0, y: 0)
-        rep.setColor(NSColor(white: CGFloat(seed % 11) / 11, alpha: 1), atX: 1, y: 1)
+        // Avoid color-space conversion, which can silently leave every seed blank on a headless Mac.
+        var pixel = [seed & 255, (seed >> 8) & 255, 100, 255]
+        rep.setPixel(&pixel, atX: 0, y: 0)
         return rep.representation(using: .png, properties: [:])!
     }
 
@@ -472,6 +476,37 @@ struct ClipboardShortcutsTests {
         #expect(store.images.data(for: oldest) == nil, "the section off forgets every image")
     }
 
+    @Test func savedThumbnailsLoadAsynchronouslyAndRespectRemoval() async throws {
+        let folder = Self.scratchArchive().url.deletingLastPathComponent()
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let png = Self.png(seed: 6, width: 900, height: 600)
+        let image = try #require(ClipboardImages.describe(png))
+        let file = folder.appending(path: "\(image.hash).png")
+        try png.write(to: file)
+        let removed = ClipboardImages(folder: folder)
+        #expect(removed.thumbnail(for: image) == nil)
+        removed.retainInMemory([])
+
+        let images = ClipboardImages(folder: folder)
+        #expect(images.thumbnail(for: image) == nil)
+        #expect(images.cachedData(for: image) == nil, "requesting a thumbnail must not load a PNG during layout")
+        for _ in 0..<500 where images.thumbnails[image.hash] == nil {
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        let thumbnail = try #require(images.thumbnail(for: image))
+        #expect(thumbnail.size.width == CGFloat(ClipboardImages.thumbnailPixels))
+        #expect(images.cachedData(for: image) == png)
+        #expect(removed.cachedData(for: image) == nil)
+        #expect(removed.thumbnails.isEmpty)
+
+        var corrupt = png
+        corrupt[0] ^= 1
+        try corrupt.write(to: file)
+        let reloaded = ClipboardImages(folder: folder)
+        #expect(await reloaded.loadData(for: image) == nil, "a file with the wrong digest isn't a kept copy")
+    }
+
     @Test func imagesOnlyReachTheDiskWhileTheHistoryIsKept() async throws {
         let defaults = Self.makeDefaults()
         let archive = Self.scratchArchive()
@@ -493,16 +528,24 @@ struct ClipboardShortcutsTests {
         #expect(permissions == 0o600)
         store.stop()
 
-        // Relaunched: the image comes back from disk.
+        // Relaunched: clearing before the first thumbnail has loaded still allows Undo.
         let (relaunched, other) = Self.makeStore(defaults: defaults, archive: archive)
         defer { other.releaseGlobally() }
         relaunched.start()
         let back = try #require(relaunched.history.items.first?.image)
+        #expect(relaunched.images.cachedData(for: back) == nil)
+        relaunched.clear()
+        relaunched.images.flush()
+        #expect(!FileManager.default.fileExists(atPath: file.path))
+        relaunched.undo()
+        relaunched.images.flush()
+        #expect(try Data(contentsOf: file) == png)
         #expect(relaunched.images.data(for: back) == png)
 
         // Thrown away: gone from disk at once. Turning the option off takes the folder.
         Self.putImage(Self.png(seed: 6), on: other); relaunched.check(); await Self.settle(relaunched)
         let second = try #require(relaunched.history.items.first?.image)
+        #expect(second.hash != back.hash)
         let backSlip = try #require(relaunched.history.items.first { $0.image == back })
         relaunched.delete(backSlip)
         relaunched.images.flush()
@@ -533,23 +576,57 @@ struct ClipboardShortcutsTests {
         return rep.representation(using: .png, properties: [:])!
     }
 
-    @Test func theWordsInAnImageMakeItSearchable() async throws {
-        let (store, pasteboard) = Self.makeStore()
+    @Test func aDamagedPNGDoesNotBlockSearchOrDeleteOtherImagesWhenStopping() async throws {
+        let archive = Self.scratchArchive()
+        defer { try? FileManager.default.removeItem(at: archive.url.deletingLastPathComponent()) }
+        let defaults = Self.makeDefaults()
+        defaults.set(true, forKey: ClipboardStore.keepsHistoryKey)
+        let (store, pasteboard) = Self.makeStore(defaults: defaults, archive: archive, withVision: true)
+        defer { pasteboard.releaseGlobally() }
+        let png = Self.png(seed: 2)
+        let good = try #require(ClipboardImages.describe(png))
+        let damaged = try #require(ClipboardImages.describe(Self.png(seed: 3)))
+        var saved = ClipboardHistory()
+        saved.record(.image(good), at: now - 60)
+        let first = saved.record(.image(damaged), at: now)
+        try archive.save(saved)
+        let folder = store.images.folder
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let goodURL = folder.appending(path: "\(good.hash).png")
+        try png.write(to: goodURL)
+        try Data([0]).write(to: folder.appending(path: "\(damaged.hash).png"))
+        store.recognizeText = { _ in "Invoice" }
+
+        store.start()
+        await store.reading?.value
+        #expect(store.history.matching("invoice").map { $0.image?.hash } == [good.hash])
+        #expect(store.history.items.first?.image?.recognizedText == nil, "retry a failed read later")
+        store.delete(first)
+        let expiry = try #require(store.undoExpiry)
+        store.stop()
+        await expiry.value
+        store.images.flush()
+        #expect(try Data(contentsOf: goodURL) == png, "a pending Undo must not wipe the saved images")
+    }
+
+    @Test(.timeLimit(.minutes(15))) func theWordsInAnImageMakeItSearchable() async throws {
+        let (store, pasteboard) = Self.makeStore(withVision: true)
         defer { pasteboard.releaseGlobally() }
         #expect(store.readsTextInImages, "on by default")
         Self.putImage(Self.pngWithWords("Invoice 4471"), on: pasteboard)
         store.check(); await Self.settle(store)
         let id = try #require(store.history.items.first?.id)
-        // Vision's first run on a machine compiles its model (tens of seconds); after that it takes a blink.
-        for _ in 0..<3_000 where store.history.items.first?.image?.recognizedText == nil {
-            try await Task.sleep(for: .milliseconds(20))
-        }
+        // Vision can compile its model on first use. Wait for the actual request instead of polling the store.
+        await store.reading?.value
         let text = try #require(store.history.items.first?.image?.recognizedText)
         #expect(text.localizedCaseInsensitiveContains("invoice"), "\(text)")
         #expect(store.history.matching("4471").map(\.id) == [id])
 
-        // Turned off: what was read is forgotten.
+        // Turned off: even Undo must forget what Vision read.
+        store.clear()
         store.readsTextInImages = false
+        store.undo()
+        #expect(store.history.items.first?.id == id)
         #expect(store.history.items.first?.image?.recognizedText == nil)
         #expect(store.history.matching("4471").isEmpty)
     }
@@ -634,6 +711,55 @@ struct ClipboardShortcutsTests {
         #expect(store.history.items.contains { $0.id == doomed.id })
     }
 
+    @Test func undoKeepsInterveningCopiesAndPinChanges() throws {
+        let (store, pasteboard) = Self.makeStore()
+        defer { pasteboard.releaseGlobally() }
+        for text in ["old", "keep", "again"] {
+            Self.put(text, on: pasteboard)
+            store.check()
+        }
+        let keep = try #require(store.history.items.first { $0.text == "keep" })
+        store.togglePin(keep)
+        store.clear()
+        store.togglePin(keep)
+        Self.put("again", on: pasteboard)
+        store.check()
+        let newer = try #require(store.history.items.first)
+        store.togglePin(newer)
+        Self.put("new", on: pasteboard)
+        store.check()
+        store.undo()
+        #expect(store.history.items.map(\.text) == ["new", "again", "keep", "old"])
+        #expect(store.history.pinned.map(\.id) == [newer.id])
+
+        store.delete(keep)
+        Self.put("after deletion", on: pasteboard)
+        store.check()
+        store.undo()
+        #expect(store.history.items.map(\.text) == ["after deletion", "new", "again", "keep", "old"])
+    }
+
+    @Test func undoRespectsTheHistoryAndPinLimits() {
+        var history = ClipboardHistory()
+        for index in 0..<ClipboardHistory.maxItems {
+            let item = history.record("recent \(index)", at: now)
+            if index < ClipboardHistory.maxPinned { history.togglePin(item.id) }
+        }
+        history.restore([ClipboardItem(text: "old", copiedAt: now - 1, isPinned: true)])
+        #expect(history.items.count == ClipboardHistory.maxItems)
+        #expect(history.pinned.count == ClipboardHistory.maxPinned)
+        #expect(!history.items.contains { $0.text == "old" })
+    }
+
+    @Test func fileBoundariesArePartOfTheCopy() {
+        var history = ClipboardHistory()
+        history.record(.files([ClipboardFile(path: "/tmp/first\n/tmp/second")]))
+        let pair = [ClipboardFile(path: "/tmp/first"), ClipboardFile(path: "/tmp/second")]
+        history.record(.files(pair))
+        #expect(history.items.count == 2)
+        #expect(history.items.first?.files == pair)
+    }
+
     @Test func searchIgnoresCaseAndAccents() {
         var history = ClipboardHistory()
         history.record("Reunión con Marta a las 10", at: now)
@@ -644,7 +770,7 @@ struct ClipboardShortcutsTests {
         #expect(history.matching("nada").isEmpty)
     }
 
-    @Test func arrowsWalkTheSlipsAndReturnCopies() {
+    @Test func arrowsWalkTheSlipsAndReturnCopies() throws {
         let (store, pasteboard) = Self.makeStore()
         defer { pasteboard.releaseGlobally() }
         for text in ["one", "two", "three"] {
@@ -657,15 +783,36 @@ struct ClipboardShortcutsTests {
         store.moveSelection(1)
         store.moveSelection(1)
         #expect(store.selection == store.visibleItems[2].id, "stops at the last slip")
-        let copied = store.copySelection()
-        #expect(copied?.text == "one")
+        let picked = try #require(store.itemForReturn)
+        #expect(store.copy(picked))
         #expect(pasteboard.string(forType: .string) == "one")
+        store.isSearchFocused = true
+        store.query = "two"
+        #expect(store.selection == nil)
+        #expect(store.itemForReturn?.text == "two")
+        store.kindFilter = .files
+        #expect(!store.moveSelection(1))
+        #expect(store.itemForReturn == nil)
+        store.resetFilters()
+        #expect(!store.isFiltering)
+        #expect(store.visibleItems.count == 3)
+        store.query = "   "
+        #expect(store.itemForReturn == nil)
     }
 
     @Test func theSlipShowsTwoLines() {
         let item = ClipboardItem(text: "\n  First line  \n\nSecond\nThird", copiedAt: now)
         #expect(item.preview == "First line\nSecond")
         #expect(item.title == "First line")
+        let long = ClipboardItem(text: "\r\n  \t\r\n Café \u{2028}Second\n" + String(repeating: "tail\n", count: 15_000))
+        #expect(long.preview == "Café\nSecond")
+        #expect(long.title == "Café")
+        let singleLine = ClipboardItem(text: String(repeating: "a", count: 99_000) + "needle")
+        #expect(singleLine.preview.count == 1_024)
+        #expect(ClipboardHistory(items: [singleLine]).matching("needle").first?.id == singleLine.id)
+        let emoji = String(repeating: "👩🏽‍💻", count: 48)
+        #expect(ClipboardItem(text: emoji).title == emoji)
+        #expect(ClipboardItem(text: emoji + "!").title == String(emoji.prefix(47)) + "…")
     }
 
     // MARK: - Keeping it across launches

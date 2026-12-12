@@ -28,7 +28,7 @@ struct UsageStoreTests {
         clock: FakeUsageClock,
         settings: AltilloSettings? = nil,
         defaults: UserDefaults = makeDefaults(),
-        archive: URL? = archiveURL()
+        archive: URL? = nil
     ) -> UsageStore {
         UsageStore(settings: settings ?? AltilloSettings(defaults: defaults), collectors: { collectors },
                    clock: clock, archiveURL: archive, defaults: defaults, timeout: .seconds(30))
@@ -118,7 +118,7 @@ struct UsageStoreTests {
         #expect(UsageText.status(for: store.entries[1]) == "Not set up on this Mac")
     }
 
-    @Test func aFailedReadKeepsTheLastNumbersAndGoesStale() async {
+    @Test func aFailedReadKeepsTheLastNumbersAndGoesStale() async throws {
         let clock = FakeUsageClock(now: start)
         let claude = ScriptedCollector(.claude, "Claude") { _, now in .sample(.claude, used: 0.4, at: now) }
         let store = makeStore([claude], clock: clock)
@@ -131,14 +131,14 @@ struct UsageStoreTests {
         }
         await store.refresh()
 
-        let kept = try? #require(store.providers.first)
-        #expect(kept?.session?.used == 0.4, "the last good numbers stay on screen")
-        #expect(kept?.plan == "Max 20×")
-        #expect(kept?.fetchedAt == start, "and say when they were read, not when the read failed")
-        #expect(kept?.problem == .unreachable("offline"))
+        let kept = try #require(store.providers.first)
+        #expect(kept.session?.used == 0.4, "the last good numbers stay on screen")
+        #expect(kept.plan == "Max 20×")
+        #expect(kept.fetchedAt == start, "and say when they were read, not when the read failed")
+        #expect(kept.problem == .unreachable("offline"))
         #expect(store.freshness(now: clock.now) == .upToDate(since: start))
         #expect(store.freshness(now: start.addingTimeInterval(16 * 60)) == .stale(since: start))
-        #expect(kept?.isStale(now: start.addingTimeInterval(16 * 60), limit: UsageStore.staleAfter) == true)
+        #expect(kept.isStale(now: start.addingTimeInterval(16 * 60), limit: UsageStore.staleAfter))
 
         // Back online: fresh numbers replace them.
         claude.respond { _, now in .sample(.claude, used: 0.5, at: now) }
@@ -449,6 +449,7 @@ struct UsageStoreTests {
     @Test func theLastSnapshotIsOnScreenAtLaunchBeforeAnyRefresh() async throws {
         let clock = FakeUsageClock(now: start)
         let archive = Self.archiveURL()
+        defer { try? FileManager.default.removeItem(at: archive.deletingLastPathComponent()) }
         let first = makeStore([ScriptedCollector(.claude, "Claude") { _, now in .sample(.claude, used: 0.63, at: now) }],
                               clock: clock, archive: archive)
         await first.refresh()
@@ -471,6 +472,7 @@ struct UsageStoreTests {
 
     @Test func aDamagedArchiveIsIgnored() throws {
         let archive = Self.archiveURL()
+        defer { try? FileManager.default.removeItem(at: archive.deletingLastPathComponent()) }
         try FileManager.default.createDirectory(at: archive.deletingLastPathComponent(), withIntermediateDirectories: true)
         try Data("not json".utf8).write(to: archive)
         let store = makeStore([], clock: FakeUsageClock(now: start), archive: archive)
@@ -482,6 +484,7 @@ struct UsageStoreTests {
 
     @Test func spendingEraArchivesAndHistoryAreDiscarded() throws {
         let archive = Self.archiveURL()
+        defer { try? FileManager.default.removeItem(at: archive.deletingLastPathComponent()) }
         try FileManager.default.createDirectory(at: archive.deletingLastPathComponent(), withIntermediateDirectories: true)
         var legacy = UsageSnapshot(deviceID: "legacy", deviceName: "Mac", updatedAt: start,
                                    providers: [.sample(.claude, used: 0.4, at: start)])
@@ -522,6 +525,7 @@ struct UsageStoreTests {
 
     @Test func quotaSnapshotLoadsWithoutBeingRewrittenAndHistorySurvivesRelaunch() async throws {
         let archive = Self.archiveURL()
+        defer { try? FileManager.default.removeItem(at: archive.deletingLastPathComponent()) }
         try FileManager.default.createDirectory(at: archive.deletingLastPathComponent(), withIntermediateDirectories: true)
         let legacy = UsageSnapshot(deviceID: "legacy", deviceName: "Mac", updatedAt: start,
                                    providers: [.sample(.claude, used: 0.4, at: start)])
@@ -694,14 +698,12 @@ struct UsageStoreTests {
         settings.earsVisibility = .withActivity
         let model = NotchModel(settings: settings)
         model.nowPlaying.permission = { _ in .undetermined }
-        model.ears.fetchEvents = { [] }
-        model.ears.update(left: settings.leftEar, right: settings.rightEar, modules: settings.modules)
         #expect(!model.ears.hasActivity(.usage, in: model))
         #expect(model.contextualActivity == .rest)
 
         model.usage.replaceReadings(with: [.sample(.claude, used: 0.9, at: .now)], at: .now)
         #expect(model.ears.hasActivity(.usage, in: model))
-        #expect(model.ears.showsEars(for: model))
+        #expect(!model.earsArrangement.isEmpty)
         #expect(model.contextualActivity == .usage(UsageSignal(providerName: "Claude", fraction: 0.9)))
 
         settings.setEnabled(.usage, false)

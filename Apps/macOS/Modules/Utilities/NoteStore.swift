@@ -147,11 +147,6 @@ final class NoteStore {
         saveNow()
     }
 
-    func deleteFromHistory(_ id: Archived.ID) {
-        history.removeAll { $0.id == id }
-        saveNow()
-    }
-
     /// Adds a line at the end (Ask's "apunta …"), saved at once. Returns the line as written.
     @discardableResult
     func append(_ line: String, fromAsk: Bool = false) -> String {

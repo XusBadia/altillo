@@ -53,7 +53,7 @@ final class NotchCoordinator {
     private let hotKey = GlobalHotKey()
     /// The app in front when the clipboard's shortcut opened the notch: where a picked slip is pasted.
     private var pasteTarget: NSRunningApplication?
-    private lazy var calendarAlerts = CalendarAlertSource { [weak self] in self?.post($0) }
+    private lazy var calendarAlerts = CalendarAlertSource(ears: model.ears) { [weak self] in self?.post($0) }
     private lazy var nowPlayingAlerts = NowPlayingAlertSource { [weak self] in self?.post($0) }
     private lazy var homeAlerts = HomeAlertSource(store: model.home) { [weak self] in self?.post($0) }
     /// The user's shelf, kept aside while a design scenario shows demo items.
@@ -166,6 +166,7 @@ final class NotchCoordinator {
             if self.model.alert?.id == alert.id { self.mailAlertMessageID = message.messageID }
         }
         model.mail.onRevocation = { [weak self] messageID in self?.revokeMailAlert(messageID) }
+        observeMailFilters()
         observeSettings()
         // AI usage: last numbers from disk at once, then its own 5-minute rhythm (paused while the Mac sleeps).
         model.usage.postAlert = { [weak self] alert in self?.post(alert) }
@@ -240,7 +241,7 @@ final class NotchCoordinator {
         if let scrollMonitor { NSEvent.removeMonitor(scrollMonitor) }
         scrollMonitor = nil
         hotKey.unregister()
-        calendarAlerts.update(enabled: false)
+        calendarAlerts.stop()
         nowPlayingAlerts.update(enabled: false)
         homeAlerts.update(enabled: false)
         model.home.setModuleEnabled(false)
@@ -750,13 +751,17 @@ final class NotchCoordinator {
             if keyCode == 53 { send(.escape); return true }
             return false
         }
+        if model.module == .clipboard, keyCode == 6, flags == .command, model.clipboard.undoable != nil {
+            model.clipboard.undo()
+            return true
+        }
         guard model.module == .shelf else { return false }
         if keyCode == 6, modifiers.contains(.command) { // Z
             modifiers.contains(.shift) ? redoShelfChange() : undoShelfChange()
             return true
         }
         let deleteKeys: Set<UInt16> = [51, 117] // backspace, forward delete
-        guard deleteKeys.contains(keyCode), model.module == .shelf, !model.selection.isEmpty else {
+        guard deleteKeys.contains(keyCode), !model.selection.isEmpty else {
             return false
         }
         remove(model.selection)
@@ -1040,6 +1045,19 @@ final class NotchCoordinator {
         }
     }
 
+    /// Typing in either Mail field should only reapply the filters, without updating every module and shortcut.
+    private func observeMailFilters() {
+        let filters = withObservationTracking {
+            (model.settings.mailAllowedSenders, model.settings.mailAllowedAccounts)
+        } onChange: { [weak self] in
+            Task { @MainActor [weak self] in
+                guard let self, self.isStarted else { return }
+                self.observeMailFilters()
+            }
+        }
+        model.mail.configure(senders: filters.0, accounts: filters.1)
+    }
+
     /// Observation callbacks fire once, so re-arm after every change.
     private func observeSettings() {
         // Only these reads are tracked; applying happens outside, so whatever `applySettings` touches (the log,
@@ -1052,7 +1070,6 @@ final class NotchCoordinator {
             _ = (settings.displayMode, settings.fullScreenBehaviour)
             _ = settings.usageDisabledProviders
             _ = settings.alertsForHome
-            _ = (settings.alertsForMail, settings.mailAllowedSenders, settings.mailAllowedAccounts)
             _ = model.calendar.access
         } onChange: { [weak self] in
             Task { @MainActor [weak self] in
@@ -1079,10 +1096,12 @@ final class NotchCoordinator {
         settings.clipboardHotKeyProblem = clipboardAccepted
             ? nil
             : String(localized: "Another app already uses this shortcut. Pick a different one.")
-        calendarAlerts.update(enabled: settings.alertsForCalendar && settings.modules.contains(.calendar))
+        calendarAlerts.update(
+            alerts: settings.alertsForCalendar && settings.modules.contains(.calendar),
+            nextEvent: EarsLogic.watchesCalendar(left: settings.leftEar, right: settings.rightEar, modules: settings.modules),
+            hiding: settings.calendarHiddenIDs
+        )
         nowPlayingAlerts.update(enabled: settings.alertsForNowPlaying && settings.modules.contains(.nowPlaying))
-        calendarAlerts.accessMayHaveChanged()
-        model.ears.update(left: settings.leftEar, right: settings.rightEar, modules: settings.modules)
         model.nowPlaying.watchInBackground(
             EarsLogic.watchesPlayback(left: settings.leftEar, right: settings.rightEar, modules: settings.modules)
         )
@@ -1091,7 +1110,6 @@ final class NotchCoordinator {
         model.usage.providersMayHaveChanged()
         // Putting the section away is an explicit stop and must immediately release the power assertion.
         model.keepAwake.setModuleEnabled(settings.modules.contains(.keepAwake))
-        model.mail.configure(senders: settings.mailAllowedSenders, accounts: settings.mailAllowedAccounts)
         model.mail.update(enabled: settings.modules.contains(.mail))
         if !settings.modules.contains(.mail), model.alert?.source == .mail { expireAlert() }
         // Home stays connected while its section is on, closed notch included: the ear and the doorbell need it.

@@ -50,7 +50,7 @@ struct DesvanContextualEar: View {
         case let .timer(timer):
             DesvanTimerEar(signal: timer)
         case let .home(home):
-            DesvanHomeEar(signal: home, now: model.home.clock, showsName: false)
+            DesvanHomeEar(signal: home, showsName: false)
         case .rest:
             if style != .live { DesvanEarGlyph(symbol: EarContent.automatic.symbol) }
         }

@@ -4,8 +4,8 @@ import Foundation
 /// What the Home section has to say beside the resting notch (docs/casa.md, "Oreja contextual"): only when there's
 /// something worth a glance, never the weather in the living room.
 enum HomeSignal: Equatable, Sendable {
-    /// A door, window or garage door open longer than `HomeEarLogic.openThreshold`, since `since`.
-    case leftOpen(name: String, deviceClass: String?, since: Date)
+    /// The displayed minute count is shared by the label, width measurement and VoiceOver.
+    case leftOpen(name: String, deviceClass: String?, minutes: Int)
     /// Nobody is home (`zone.home` is "0") and these many lights are still on.
     case lightsOnWhileAway(count: Int)
 
@@ -55,45 +55,37 @@ enum HomeEarLogic {
         Set(entities.values.filter { $0.kind == .light && !$0.isTechnical }.map(\.id))
     }
 
-    /// The one thing the ear says, if any: a door left open first (it's the one to act on), then lights on while away.
-    static func signal(entities: [HomeEntityID: HomeEntity], watched: Set<HomeEntityID>, zone: HomeEntityID?,
-                       now: Date) -> HomeSignal? {
-        let longestOpen = openSensors(entities: entities, watched: watched)
-            .filter { now.timeIntervalSince($0.since) >= openThreshold }
-            .min { $0.since < $1.since }
-        if let longestOpen {
-            return .leftOpen(name: longestOpen.entity.name, deviceClass: longestOpen.entity.deviceClass,
-                             since: longestOpen.since)
+    /// One pass over watched openings supplies both the message and its next change. Only the longest-open
+    /// door can be shown, so other doors do not need their own minute wake-ups.
+    static func status(entities: [HomeEntityID: HomeEntity], watched: Set<HomeEntityID>, zone: HomeEntityID? = nil,
+                       now: Date) -> (signal: HomeSignal?, nextChange: Date?) {
+        let longest = watched.lazy.compactMap { id -> (entity: HomeEntity, since: Date)? in
+            guard let entity = entities[id], isOpening(entity), entity.state.isAvailable, entity.state.isOn == true,
+                  let since = entity.state.lastChanged else { return nil }
+            return (entity, since)
+        }.min { $0.since < $1.since }
+
+        if let (door, since) = longest, now.timeIntervalSince(since) >= openThreshold {
+            let minutes = Int(now.timeIntervalSince(since) / 60)
+            let nextMinute = since + TimeInterval((minutes + 1) * 60)
+            return (.leftOpen(name: door.name, deviceClass: door.deviceClass, minutes: minutes), nextMinute)
         }
+
+        let threshold = longest.map { $0.since + openThreshold }
         if isAway(entities, zone: zone) {
-            let on = entities.values.filter {
+            let on = entities.values.count {
                 $0.kind == .light && !$0.isTechnical && $0.state.isAvailable && $0.state.isOn == true
-            }.count
-            if on > 0 { return .lightsOnWhileAway(count: on) }
+            }
+            if on > 0 { return (.lightsOnWhileAway(count: on), threshold) }
         }
-        return nil
-    }
-
-    /// When the ear's words next change on their own (a door crossing the threshold, then each minute it stays
-    /// open), or nil when only a new state from the server can change them.
-    static func nextChange(entities: [HomeEntityID: HomeEntity], watched: Set<HomeEntityID>, now: Date) -> Date? {
-        openSensors(entities: entities, watched: watched).map { open -> Date in
-            let elapsed = now.timeIntervalSince(open.since)
-            if elapsed < openThreshold { return open.since.addingTimeInterval(openThreshold) }
-            return open.since.addingTimeInterval((floor(elapsed / 60) + 1) * 60)
-        }.min()
-    }
-
-    /// Whole minutes a door has been open ("12 min").
-    static func minutes(since: Date, now: Date) -> Int {
-        max(0, Int(now.timeIntervalSince(since) / 60))
+        return (nil, threshold)
     }
 
     /// The whole sentence: "Front door open · 12 min", "3 lights on".
-    static func sentence(_ signal: HomeSignal, now: Date) -> String {
+    static func sentence(_ signal: HomeSignal) -> String {
         switch signal {
-        case let .leftOpen(name, _, since):
-            String(localized: "\(name) open · \(minutes(since: since, now: now)) min")
+        case let .leftOpen(name, _, minutes):
+            String(localized: "\(name) open · \(minutes) min")
         case let .lightsOnWhileAway(count):
             lightsOnText(count)
         }
@@ -101,14 +93,5 @@ enum HomeEarLogic {
 
     static func lightsOnText(_ count: Int) -> String {
         count == 1 ? String(localized: "1 light on") : String(localized: "\(count) lights on")
-    }
-
-    private static func openSensors(entities: [HomeEntityID: HomeEntity],
-                                    watched: Set<HomeEntityID>) -> [(entity: HomeEntity, since: Date)] {
-        watched.compactMap { id -> (HomeEntity, Date)? in
-            guard let entity = entities[id], isOpening(entity), entity.state.isAvailable, entity.state.isOn == true,
-                  let since = entity.state.lastChanged else { return nil }
-            return (entity, since)
-        }
     }
 }

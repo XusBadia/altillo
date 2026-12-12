@@ -14,6 +14,5 @@ enum NotchLayout {
         static let hoverIntent: Duration = .milliseconds(80)
         static let hoverSustained: Duration = .milliseconds(300)
         static let closeGrace: Duration = .milliseconds(400)
-        static let alertPeek: Duration = .seconds(3)
     }
 }

@@ -454,23 +454,6 @@
         }
       }
     },
-    "There's no token saved for this server.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "There's no token saved for this server."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No hay ningún token guardado para este servidor."
-          }
-        }
-      }
-    },
     "This Home Assistant isn't set up yet. Finish its setup in the browser first.": {
       "extractionState": "manual",
       "localizations": {

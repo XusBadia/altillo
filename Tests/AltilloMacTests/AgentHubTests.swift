@@ -2,6 +2,8 @@ import AltilloAgents
 import AltilloCore
 import Darwin
 import Foundation
+import Observation
+import Synchronization
 import Testing
 @testable import Altillo
 
@@ -43,6 +45,33 @@ struct AgentHubTests {
         let hub = AgentHub(socketPath: path, fileRoots: roots)
         hub.start()
         return hub
+    }
+
+    @Test func closedNotchIgnoresTranscriptOnlyChanges() {
+        let hub = AgentHub(socketPath: Self.socketPath(), fileRoots: nil)
+        var snapshot = SessionFileSnapshot(agent: .claude, sessionID: Self.claudeSession, cwd: "/tmp/demo",
+                                           phase: .working, lastActivity: .now)
+        hub.receive(snapshot)
+        #expect(hub.counts.working == 1)
+        let changed = Mutex(false)
+        withObservationTracking {
+            _ = (hub.counts, hub.requestSignal)
+        } onChange: {
+            changed.withLock { $0 = true }
+        }
+        snapshot.activity = "Reading a file"
+        snapshot.lastActivity += 1
+        hub.receive(snapshot)
+        #expect(hub.sessions.first?.lastActivity == snapshot.lastActivity)
+        #expect(!changed.withLock { $0 })
+
+        snapshot.phase = .waitingAnswer
+        snapshot.lastActivity += 1
+        hub.receive(snapshot)
+        #expect(changed.withLock { $0 })
+        #expect(hub.counts == AgentsLogic.Counts(waiting: 1, working: 0))
+        #expect(hub.requestSignal == AgentsLogic.requestSignal(in: hub.sessions))
+        #expect(hub.requestSignal?.project == "demo")
     }
 
     @Test func hookEventsBuildASession() async throws {

@@ -665,7 +665,6 @@ struct DesvanHomeCameraCard: View {
 /// how many lights were left on.
 struct DesvanHomeEar: View {
     let signal: HomeSignal
-    let now: Date
     var showsName: Bool
 
     var body: some View {
@@ -675,8 +674,8 @@ struct DesvanHomeEar: View {
                 .foregroundStyle(Desvan.Palette.bulb)
                 .frame(width: EarMetrics.Glyph.home)
             switch signal {
-            case let .leftOpen(name, _, since):
-                Text(verbatim: EarMetrics.homeMinutesText("\(HomeEarLogic.minutes(since: since, now: now))"))
+            case let .leftOpen(name, _, minutes):
+                Text(verbatim: EarMetrics.homeMinutesText(String(minutes)))
                     .font(Desvan.Typeface.figure(EarMetrics.TextSize.figure, weight: .medium))
                     .foregroundStyle(Desvan.Palette.bulb)
                     .lineLimit(1)

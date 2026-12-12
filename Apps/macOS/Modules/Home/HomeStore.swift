@@ -28,8 +28,8 @@ final class HomeStore {
     private(set) var problems: [HomeEntityID: String] = [:]
     /// The last ring of the chosen doorbell, with the camera's picture once it arrives.
     private(set) var ring: HomeRing?
-    /// Moved forward by the ear's single timer; the ear reads the time from here.
-    private(set) var clock = Date.now
+    /// Only changes when the message does. Reading the ear never observes the full entity catalogue.
+    private(set) var contextualSignal: HomeSignal?
     private(set) var isModuleEnabled = false
     /// Settings › Home: connecting right now, and why the last try failed.
     private(set) var isConnecting = false
@@ -60,6 +60,7 @@ final class HomeStore {
     @ObservationIgnored private var lastBrightness: [HomeEntityID: Double] = [:]
     @ObservationIgnored private var eventsTask: Task<Void, Never>?
     @ObservationIgnored private var earTask: Task<Void, Never>?
+    @ObservationIgnored private var earDeadline: Date?
     @ObservationIgnored private var drags: [HomeEntityID: DragThrottle] = [:]
     /// Bumped each time a tile's expected state changes, so a fallback only clears the state it was armed for.
     @ObservationIgnored private var pendingGeneration: [HomeEntityID: Int] = [:]
@@ -86,12 +87,10 @@ final class HomeStore {
             listen()
             if let server = settings.homeServer { service.resume(server) }
             refreshWatch()
-            scheduleEar()
         } else {
             eventsTask?.cancel()
             eventsTask = nil
-            earTask?.cancel()
-            earTask = nil
+            scheduleEar()
             drags.values.forEach { $0.task?.cancel() }
             drags.removeAll()
             pending.removeAll()
@@ -125,12 +124,10 @@ final class HomeStore {
             }
             autoSuggestIfNeeded()
             refreshWatch()
-            scheduleEar()
         case .catalogChanged:
             for entity in service.entities.values where entity.kind == .light { remember(entity.state, for: entity.id) }
             autoSuggestIfNeeded()
             refreshWatch()
-            scheduleEar()
         case let .statesChanged(ids):
             for id in ids {
                 remember(service.entities[id]?.state, for: id)
@@ -141,8 +138,11 @@ final class HomeStore {
                 }
                 pending[id] = nil
             }
-            if let zone = zoneID, ids.contains(zone) { refreshWatch() }
-            scheduleEar()
+            if let zone = zoneID, ids.contains(zone) {
+                refreshWatch()
+            } else {
+                scheduleEar()
+            }
         case let .triggered(id, at):
             if id == doorbellTrigger { recordRing(at: at) }
         }
@@ -216,7 +216,6 @@ final class HomeStore {
         if isModuleEnabled { listen() }
         autoSuggestIfNeeded()
         refreshWatch()
-        scheduleEar()
     }
 
     /// Tries again now (after "Can't reach your home", or with the Local Network permission just granted).
@@ -281,12 +280,6 @@ final class HomeStore {
     /// The favourites the notch shows: known to the server, favouritable, not hidden, in the user's order.
     var favourites: [HomeEntity] { tiles(onPage: nil).map(\.entity) }
 
-    /// Areas holding at least one favourite, in the server's order: the chips above the tiles.
-    var favouriteAreas: [HomeArea] {
-        let used = Set(favourites.compactMap(\.areaID))
-        return service.areas.filter { used.contains($0.id) }
-    }
-
     func setFavourite(_ id: HomeEntityID, _ isFavourite: Bool) {
         if isFavourite { addFavourite(id) } else { removeFavourite(id) }
     }
@@ -294,10 +287,6 @@ final class HomeStore {
     /// Settings › Home: a favourite dragged onto another lands just before it (or after it, coming from above).
     func moveFavourite(_ id: HomeEntityID, onto target: HomeEntityID) {
         moveTile(from: id, to: target)
-    }
-
-    func moveFavourites(fromOffsets source: IndexSet, toOffset destination: Int) {
-        moveTiles(fromOffsets: source, toOffset: destination)
     }
 
     // MARK: - Doorbell
@@ -613,33 +602,36 @@ final class HomeStore {
     func refreshWatch() {
         guard isModuleEnabled else { return }
         let ids = watchSet()
-        guard !hasWatched || ids != watched else { return }
-        hasWatched = true
-        watched = ids
-        service.watch(ids)
+        if !hasWatched || ids != watched {
+            hasWatched = true
+            watched = ids
+            service.watch(ids)
+        }
+        scheduleEar()
     }
 
     // MARK: - Ear
 
-    /// What the contextual ear says about the house, if anything (`HomeEarLogic`).
-    var contextualSignal: HomeSignal? {
-        guard isModuleEnabled, isConnected else { return nil }
-        return HomeEarLogic.signal(entities: service.entities, watched: watched, zone: zoneID, now: clock)
-    }
-
-    /// One timer at most: asleep until a door crosses the threshold (or its minute changes), never a poll.
+    /// Reuse the pending timer on unrelated sensor updates.
     func scheduleEar() {
+        let moment = now()
+        let status = isModuleEnabled && isConnected && earCanShow
+            ? HomeEarLogic.status(entities: service.entities, watched: watched, zone: zoneID, now: moment)
+            : nil
+        if status?.signal != contextualSignal { contextualSignal = status?.signal }
+
+        guard status?.nextChange != earDeadline else { return }
         earTask?.cancel()
         earTask = nil
-        clock = now()
-        guard isModuleEnabled, isConnected, earCanShow,
-              let next = HomeEarLogic.nextChange(entities: service.entities, watched: watched, now: clock)
-        else { return }
-        let delay = max(0.05, next.timeIntervalSince(clock))
+        earDeadline = status?.nextChange
+        guard let next = earDeadline else { return }
+        let delay = max(0.05, next.timeIntervalSince(moment))
         earTask = Task { [weak self] in
             // Minute labels: a few seconds late is fine, and lets the system batch the wake-up.
             try? await Task.sleep(for: .seconds(delay), tolerance: .seconds(5))
             guard !Task.isCancelled else { return }
+            self?.earDeadline = nil
+            self?.earTask = nil
             self?.scheduleEar()
         }
     }

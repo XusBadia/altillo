@@ -300,7 +300,7 @@ struct DesvanHomeView: View {
         guard detail == nil, !tiles.isEmpty else { return .ignored }
         // Typing a tile's new name: the keys belong to the field, not to the grid.
         if NSApp.keyWindow?.firstResponder is NSTextView { return .ignored }
-        let modifiers = press.modifiers.subtracting([.numericPad, .function, .capsLock])
+        let modifiers = press.modifiers.intersection([.command, .option, .control, .shift])
         if press.key == .escape {
             model.actions.send(.escape)
             return .handled

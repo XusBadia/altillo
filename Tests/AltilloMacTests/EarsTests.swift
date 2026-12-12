@@ -24,40 +24,19 @@ struct EarsTests {
 
     // MARK: - Visibility
 
-    @Test func withActivityOnlyShowsWhileAChosenEarHasSomethingToSay() {
-        let quiet = EarsLogic.showsEars(left: .none, right: .shelf, visibility: .withActivity) { _ in false }
-        #expect(!quiet)
-        let busy = EarsLogic.showsEars(left: .none, right: .shelf, visibility: .withActivity) { $0 == .shelf }
-        #expect(busy)
-        // Activity in something that isn't in an ear doesn't count.
-        let elsewhere = EarsLogic.showsEars(left: .none, right: .shelf, visibility: .withActivity) { $0 == .nowPlaying }
-        #expect(!elsewhere)
-    }
-
-    @Test func alwaysShowsAsSoonAsAnEarIsChosen() {
-        #expect(EarsLogic.showsEars(left: .nextEvent, right: .none, visibility: .always) { _ in false })
-        #expect(!EarsLogic.showsEars(left: .none, right: .none, visibility: .always) { _ in true })
-    }
-
-    @Test func agentsGrowEarsLikeAnyOtherSource() {
-        #expect(EarsLogic.showsEars(left: .none, right: .agents, visibility: .always) { _ in false })
-        #expect(EarsLogic.showsEars(left: .none, right: .agents, visibility: .withActivity) { $0 == .agents })
-        #expect(!EarsLogic.showsEars(left: .none, right: .agents, visibility: .withActivity) { _ in false })
-    }
-
     @Test func theStoreShowsEarsForThingsOnTheShelfOnlyWhenTheShelfIsChosen() {
         let settings = AltilloSettings(defaults: Self.makeDefaults())
         let model = NotchModel(settings: settings)
         settings.leftEar = .none
         settings.rightEar = .shelf
         settings.earsVisibility = .withActivity
-        #expect(!model.ears.showsEars(for: model), "an empty shelf has nothing to say")
+        #expect(model.earsArrangement.isEmpty, "an empty shelf has nothing to say")
         model.shelf = [ShelfItem(kind: .text("hello"), displayName: "hello")]
-        #expect(model.ears.showsEars(for: model))
+        #expect(!model.earsArrangement.isEmpty)
         settings.rightEar = .nowPlaying
-        #expect(!model.ears.showsEars(for: model), "the shelf isn't in an ear any more")
+        #expect(model.earsArrangement.isEmpty, "the shelf isn't in an ear any more")
         settings.earsVisibility = .always
-        #expect(model.ears.showsEars(for: model))
+        #expect(!model.earsArrangement.isEmpty)
     }
 
     @Test func musicStartingAndStoppingTogglesTheMusicEar() {
@@ -67,14 +46,14 @@ struct EarsTests {
         settings.rightEar = .none
         model.nowPlaying.permission = { _ in .undetermined }
         let song = NowPlayingLogic.BroadcastTrack(title: "Teardrop", artist: "Massive Attack")
-        #expect(!model.ears.showsEars(for: model))
+        #expect(model.earsArrangement.isEmpty)
         model.nowPlaying.receive(state: "Playing", track: song, from: .music)
         #expect(model.nowPlaying.isPlaying)
-        #expect(model.ears.showsEars(for: model))
+        #expect(!model.earsArrangement.isEmpty)
         model.nowPlaying.receive(state: "Paused", track: song, from: .spotify)
         #expect(model.nowPlaying.isPlaying, "Spotify pausing doesn't stop Music")
         model.nowPlaying.receive(state: "Stopped", track: nil, from: .music)
-        #expect(!model.ears.showsEars(for: model))
+        #expect(model.earsArrangement.isEmpty)
     }
 
     // MARK: - Now playing parsing
@@ -165,17 +144,25 @@ struct EarsTests {
         #expect(EarsLogic.nextBoundary(for: nil, now: now) == nil)
     }
 
-    @Test func theStoreFollowsInjectedEventsAndOnlyWatchesWhenChosen() {
-        let store = EarsStore()
-        let upcoming = event("Standup", in: 20)
-        store.now = { self.now }
-        store.fetchEvents = { [upcoming] }
-        store.update(left: .none, right: .shelf, modules: NotchModule.allCases)
-        #expect(store.nextEvent == nil, "nothing runs for ears that don't show the next event")
-        store.update(left: .nextEvent, right: .shelf, modules: [.shelf])
-        #expect(store.nextEvent == upcoming)
-        #expect(store.nextEventLabel == .countdown(minutes: 20))
-        store.update(left: .none, right: .shelf, modules: NotchModule.allCases)
-        #expect(store.nextEvent == nil, "turning the ear off drops the event and its timer")
+    @Test func aShortEventStopsSayingNowAsSoonAsItEnds() {
+        let short = event(in: -1, lasting: 2)
+        #expect(EarsLogic.nextBoundary(for: short, now: now) == short.end)
+    }
+
+    @Test func anEventJustAfterMidnightStartsCountingDownTonight() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(secondsFromGMT: 0))
+        let midnight = calendar.startOfDay(for: now) + 24 * 3600
+        let tonight = midnight - 90 * 60
+        let early = EarEvent(title: "Deploy", start: midnight + 15 * 60, end: midnight + 45 * 60, isAllDay: false)
+        #expect(EarsLogic.relevantEvent(in: [early], now: tonight, calendar: calendar) == nil)
+        #expect(EarsLogic.nextBoundary(for: nil, now: tonight, upcoming: [early], calendar: calendar) == midnight - 45 * 60)
+    }
+
+    @Test func onlyTheEarsThatNeedEventsSubscribeToTheCalendar() {
+        #expect(!EarsLogic.watchesCalendar(left: .none, right: .shelf, modules: NotchModule.allCases))
+        #expect(EarsLogic.watchesCalendar(left: .nextEvent, right: .shelf, modules: [.shelf]))
+        #expect(EarsLogic.watchesCalendar(left: .automatic, right: .shelf, modules: [.calendar]))
+        #expect(!EarsLogic.watchesCalendar(left: .automatic, right: .shelf, modules: [.shelf]))
     }
 }

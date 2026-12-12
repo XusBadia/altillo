@@ -28,7 +28,6 @@ enum HomeStrings {
     static var unsupported: String { String(localized: "That device can't do this.", bundle: .module) }
     static var unexpected: String { String(localized: "Home Assistant answered something unexpected.", bundle: .module) }
     static var keychain: String { String(localized: "Couldn't save the token in the Keychain.", bundle: .module) }
-    static var noToken: String { String(localized: "There's no token saved for this server.", bundle: .module) }
     static var camera: String { String(localized: "Couldn't get the camera image.", bundle: .module) }
     static func haSaid(_ message: String) -> String {
         String(localized: "Home Assistant says: \(message)", bundle: .module)

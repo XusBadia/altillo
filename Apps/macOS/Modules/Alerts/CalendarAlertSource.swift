@@ -2,133 +2,139 @@ import AppKit
 import EventKit
 import Foundation
 
-/// Peeks five minutes before a calendar event starts (PLAN §5.6: "un aviso 5 min antes").
-///
-/// Never requests calendar access: only `CalendarStore` does that, the first time the user opens the Calendar
-/// module. If access isn't granted yet this source stays quiet, and re-checks the next time EventKit reports a
-/// change, the Mac wakes, the clock jumps, a new day starts, or `update(enabled:)` is called again.
-///
-/// Exactly one timer is ever pending — a `Task` asleep until the next fire date — never a poll loop (PLAN §1.5).
+/// One read of the visible calendars serves both the five-minute alert and the next-event ear.
+/// Only CalendarStore asks for access. Time boundaries use cached values, never another EventKit query.
 @MainActor
 final class CalendarAlertSource {
+    private struct Options: Equatable {
+        var alerts = false
+        var nextEvent = false
+        var hidden: Set<String> = []
+        var enabled: Bool { alerts || nextEvent }
+    }
+
+    private let ears: EarsStore
     private let post: (NotchAlert) -> Void
-    private let store: EKEventStore
-    private var enabled = false
-    private var timerTask: Task<Void, Never>?
-    private var observers: [NSObjectProtocol] = []
-    /// Events already peeked about, so a recompute (a new event added nearby, a clock change…) never repeats one.
-    /// Keyed by `CalendarAlertEvent.identifier` (event identifier + start date, so a moved occurrence counts as new).
+    private let center: NotificationCenter
+    private var options = Options()
+    private var granted = false
+    private var observers: [(NotificationCenter, NSObjectProtocol)] = []
+    private var timer: Task<Void, Never>?
+    private(set) var refreshTask: Task<Void, Never>?
+    /// A moved occurrence has a new identifier and can be announced again.
     private var alertedKeys: Set<String> = []
 
-    /// Injected so tests can control "now" without waiting on a real clock.
     var now: () -> Date = { .now }
-    /// Injected so tests can hand over a fixed list of events instead of asking EventKit.
-    var fetchEvents: () -> [CalendarAlertEvent] = { [] }
+    var hasAccess: () -> Bool = { EKEventStore.authorizationStatus(for: .event) == .fullAccess }
+    var fetchEvents: @MainActor (Date, Set<String>, Bool) async -> [CalendarAlertEvent]
 
-    init(post: @escaping (NotchAlert) -> Void, store: EKEventStore = EKEventStore()) {
+    init(ears: EarsStore, center: NotificationCenter = .default, post: @escaping (NotchAlert) -> Void) {
+        self.ears = ears
+        self.center = center
         self.post = post
-        self.store = store
-        fetchEvents = { [weak self] in
-            guard let self else { return [] }
-            return Self.fetchUpcomingEvents(
-                store: self.store, now: self.now(), hiding: AltilloSettings.shared.calendarHiddenIDs
-            )
+        let calendar = UpcomingCalendar()
+        fetchEvents = { await calendar.events(at: $0, hiding: $1, forAlerts: $2) }
+    }
+
+    func update(alerts: Bool, nextEvent: Bool, hiding hidden: Set<String>) {
+        let next = Options(alerts: alerts, nextEvent: nextEvent, hidden: hidden)
+        guard next != options || (next.enabled && granted != hasAccess()) else { return }
+        if next.enabled != options.enabled {
+            if next.enabled { observe() } else { stopObserving() }
+        }
+        // Never leave an event from a newly hidden calendar on screen while the replacement loads.
+        if !next.nextEvent || next.hidden != options.hidden { ears.display(nil, at: now()) }
+        options = next
+        refresh()
+    }
+
+    func stop() {
+        update(alerts: false, nextEvent: false, hiding: [])
+    }
+
+    private func refresh(debounce: Bool = false) {
+        refreshTask?.cancel()
+        refreshTask = nil
+        timer?.cancel()
+        timer = nil
+        granted = options.enabled && hasAccess()
+        guard granted else {
+            ears.display(nil, at: now())
+            return
+        }
+
+        refreshTask = Task { [weak self, options, now, fetchEvents] in
+            if debounce { try? await Task.sleep(for: .milliseconds(250)) }
+            guard !Task.isCancelled else { return }
+            let events = await fetchEvents(now(), options.hidden, options.alerts)
+            guard !Task.isCancelled, let self else { return }
+            self.refreshTask = nil
+            let earEvents = options.nextEvent ? events.map(\.earEvent) : []
+            self.schedule(earEvents: earEvents, alerts: options.alerts ? events : [])
         }
     }
 
-    /// Starts or stops watching. Idempotent: calling it again with the same value changes nothing (recomputation
-    /// happens on its own through the observers below, not by re-calling this).
-    func update(enabled: Bool) {
-        guard enabled != self.enabled else { return }
-        self.enabled = enabled
-        if enabled {
-            observeIfNeeded()
-            recompute()
-        } else {
-            cancelTimer()
-            stopObserving()
-        }
-    }
-
-    /// Calendar access may have just been granted (from the Calendar section): look again for the next event.
-    func accessMayHaveChanged() {
-        guard enabled else { return }
-        recompute()
-    }
-
-    // MARK: - Scheduling
-
-    private func recompute() {
-        cancelTimer()
-        guard enabled, EKEventStore.authorizationStatus(for: .event) == .fullAccess else { return }
+    /// The ear and the alert may change at the very same instant. Wake once, then find the next boundary.
+    private func schedule(earEvents: [EarEvent], alerts: [CalendarAlertEvent]) {
         let moment = now()
-        guard let next = CalendarAlertScheduling.nextAlert(
-            events: fetchEvents(), now: moment, alreadyAlerted: alertedKeys
-        ) else { return }
-        let delay = max(0, next.fireDate.timeIntervalSince(moment))
-        timerTask = Task { [weak self] in
+        // A read or a sleeping timer can outlive calendar access. Discard its snapshot in that case.
+        guard hasAccess() else {
+            granted = false
+            timer = nil
+            ears.display(nil, at: moment)
+            return
+        }
+        let event = EarsLogic.relevantEvent(in: earEvents, now: moment)
+        ears.display(event, at: moment)
+        var wake = EarsLogic.nextBoundary(for: event, now: moment, upcoming: earEvents)
+        while let next = CalendarAlertScheduling.nextAlert(events: alerts, now: moment, alreadyAlerted: alertedKeys) {
+            if next.fireDate > moment {
+                wake = min(wake ?? next.fireDate, next.fireDate)
+                break
+            }
+            alertedKeys.insert(next.event.identifier)
+            post(CalendarAlertBuilder.alert(for: next.event, now: moment))
+        }
+        guard let wake else { timer = nil; return }
+        let delay = max(0.05, wake.timeIntervalSince(moment))
+        timer = Task { [weak self] in
             try? await Task.sleep(for: .seconds(delay))
             guard !Task.isCancelled else { return }
-            self?.fire(next.event)
+            self?.schedule(earEvents: earEvents, alerts: alerts)
         }
     }
 
-    private func fire(_ event: CalendarAlertEvent) {
-        guard enabled else { return }
-        alertedKeys.insert(event.identifier)
-        post(CalendarAlertBuilder.alert(for: event, now: now()))
-        // The next one in line, if there is one.
-        recompute()
-    }
-
-    private func cancelTimer() {
-        timerTask?.cancel()
-        timerTask = nil
-    }
-
-    // MARK: - Watching for changes
-
-    private func observeIfNeeded() {
-        guard observers.isEmpty else { return }
-        let center = NotificationCenter.default
-        let workspaceCenter = NSWorkspace.shared.notificationCenter
-        // EventKit posts this on any change anywhere, including other devices syncing.
-        observers.append(center.addObserver(
-            forName: .EKEventStoreChanged, object: nil, queue: .main
-        ) { [weak self] _ in MainActor.assumeIsolated { self?.recompute() } })
-        observers.append(workspaceCenter.addObserver(
-            forName: NSWorkspace.didWakeNotification, object: nil, queue: .main
-        ) { [weak self] _ in MainActor.assumeIsolated { self?.recompute() } })
-        observers.append(center.addObserver(
-            forName: .NSSystemClockDidChange, object: nil, queue: .main
-        ) { [weak self] _ in MainActor.assumeIsolated { self?.recompute() } })
-        observers.append(center.addObserver(
-            forName: .NSCalendarDayChanged, object: nil, queue: .main
-        ) { [weak self] _ in MainActor.assumeIsolated { self?.recompute() } })
+    private func observe() {
+        let workspace = NSWorkspace.shared.notificationCenter
+        for (center, name) in [(center, Notification.Name.EKEventStoreChanged), (center, .NSSystemClockDidChange),
+                               (center, .NSCalendarDayChanged), (workspace, NSWorkspace.didWakeNotification)] {
+            let token = center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.refresh(debounce: name == .EKEventStoreChanged) }
+            }
+            observers.append((center, token))
+        }
     }
 
     private func stopObserving() {
-        let center = NotificationCenter.default
-        let workspaceCenter = NSWorkspace.shared.notificationCenter
-        observers.forEach {
-            center.removeObserver($0)
-            workspaceCenter.removeObserver($0)
-        }
+        for (center, token) in observers { center.removeObserver(token) }
         observers.removeAll()
     }
+}
 
-    // MARK: - EventKit
+/// EventKit and its mutable cache stay off the main actor. Only plain event values cross back to the UI.
+private actor UpcomingCalendar {
+    private lazy var store = EKEventStore()
 
-    /// What's coming up in the next couple of days, mapped to the plain struct the scheduler works with.
-    /// `store.reset()` first so a change notification's fetch never sees stale cached objects.
-    private static func fetchUpcomingEvents(
-        store: EKEventStore, now: Date, hiding hidden: Set<String>, calendar: Calendar = .current
-    ) -> [CalendarAlertEvent] {
+    func events(at now: Date, hiding hidden: Set<String>, forAlerts: Bool) -> [CalendarAlertEvent] {
+        guard !Task.isCancelled else { return [] }
         store.reset()
-        guard let horizon = calendar.date(byAdding: .hour, value: 48, to: now) else { return [] }
-        return CalendarVisibility.events(in: store, from: now, to: horizon, hiding: hidden)
-            .filter { $0.status != .canceled && !isDeclined($0) }
-            .map(makeAlertEvent(from:))
+        let start = now - EarsLogic.nowGrace
+        let horizon = now + 48 * 3600
+        return CalendarVisibility.events(in: store, from: start, to: horizon, hiding: hidden)
+            .compactMap { event in
+                guard !event.isAllDay, event.status != .canceled, !Self.isDeclined(event) else { return nil }
+                return Self.makeAlertEvent(from: event, forAlerts: forAlerts)
+            }
     }
 
     /// Events you already said no to are noise (same check as `CalendarStore`).
@@ -136,13 +142,13 @@ final class CalendarAlertSource {
         event.attendees?.contains { $0.isCurrentUser && $0.participantStatus == .declined } ?? false
     }
 
-    private static func makeAlertEvent(from ek: EKEvent) -> CalendarAlertEvent {
+    private static func makeAlertEvent(from ek: EKEvent, forAlerts: Bool) -> CalendarAlertEvent {
         let start = ek.startDate ?? .now
         // Recurring events share one identifier, so the start time makes the key unique per occurrence.
         let identifier = "\(ek.eventIdentifier ?? ek.title ?? "event")@\(start.timeIntervalSinceReferenceDate)"
         let title = (ek.title ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        let location = ek.location?.trimmingCharacters(in: .whitespacesAndNewlines)
-        let attendeeNames = (ek.attendees ?? [])
+        let location = forAlerts ? ek.location?.trimmingCharacters(in: .whitespacesAndNewlines) : nil
+        let attendeeNames = (forAlerts ? ek.attendees ?? [] : []).lazy
             .filter { !$0.isCurrentUser && $0.participantType == .person }
             .compactMap { $0.name?.trimmingCharacters(in: .whitespacesAndNewlines) }
             .filter { !$0.isEmpty }
@@ -153,7 +159,7 @@ final class CalendarAlertSource {
             end: ek.endDate ?? start,
             isAllDay: ek.isAllDay,
             location: location?.isEmpty == false ? location : nil,
-            conferenceURL: MeetingLink.find(url: ek.url, location: ek.location, notes: ek.notes),
+            conferenceURL: forAlerts ? MeetingLink.find(url: ek.url, location: ek.location, notes: ek.notes) : nil,
             attendeeNames: Array(attendeeNames.prefix(2))
         )
     }
@@ -173,6 +179,8 @@ struct CalendarAlertEvent: Sendable, Equatable {
     var conferenceURL: URL?
     /// Up to two attendees other than the user, for the "with Ana and Luis" detail line.
     var attendeeNames: [String]
+
+    var earEvent: EarEvent { EarEvent(title: title, start: start, end: end, isAllDay: isAllDay) }
 }
 
 // MARK: - Scheduling (pure, testable)
@@ -188,7 +196,7 @@ enum CalendarAlertScheduling {
     static func nextAlert(
         events: [CalendarAlertEvent], now: Date, alreadyAlerted: Set<String>
     ) -> (fireDate: Date, event: CalendarAlertEvent)? {
-        let candidate = events
+        let candidate = events.lazy
             .filter { !$0.isAllDay }
             .filter { $0.start > now }
             .filter { $0.end.timeIntervalSince($0.start) <= maxDuration }

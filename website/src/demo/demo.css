@@ -96,7 +96,6 @@
 }
 .dm-menubar__side { display: flex; align-items: center; gap: 17px; white-space: nowrap; }
 .dm-menubar b { font-weight: 700; }
-.dm-apple { width: 13px; height: 15px; background: #fff; -webkit-mask: var(--dm-apple) center / contain no-repeat; mask: var(--dm-apple) center / contain no-repeat; }
 .dm-mb-icon { display: inline-grid; place-items: center; width: 18px; height: 18px; font-size: 15px; color: #fff; }
 .dm-mb-icon .an-i { font-size: 15px; }
 .dm-clock { font-variant-numeric: tabular-nums; }
@@ -369,8 +368,6 @@
   text-shadow: none;
 }
 .dm-folder__count:empty { display: none; }
-.dm-desk-shot { right: 32px; top: 176px; }
-.dm-desk-shot .an-thumb { transform: none; zoom: 0.7; }
 
 /* Dock */
 .dm-dock {

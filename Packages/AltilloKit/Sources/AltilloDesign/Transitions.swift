@@ -97,7 +97,7 @@ public struct SlideSwapTransition: Transition {
 
     /// Horizontal offset for a phase value (-1 appearing, 0 identity, +1 disappearing): moving forward, content
     /// appears on the trailing side (+x) and disappears on the leading side (-x).
-    public static func offset(direction: Int, phase: Double, distance: CGFloat) -> CGFloat {
+    public nonisolated static func offset(direction: Int, phase: Double, distance: CGFloat) -> CGFloat {
         -CGFloat(phase) * CGFloat(direction.signum()) * distance
     }
 }

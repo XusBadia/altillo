@@ -80,8 +80,6 @@ final class NotchModel {
     /// coordinates (top-left origin), by view. A trackpad swipe that starts inside one scrolls it instead of changing
     /// section. Reported with `reportsHorizontalScroll(id:model:)`.
     var horizontalScrollRegions: [String: CGRect] = [:]
-    /// True while a drag hovers the shelf drop zone itself (not just near the notch).
-    var isDropHovering: Bool { dropZone == .shelf }
     /// A drag over the notch while it's on Ask (and Ask can answer) also gets an "Ask about it" zone.
     var offersAskDrop: Bool {
         module == .assistant && settings.modules.contains(.assistant) && assistant.availability == .available
@@ -156,15 +154,17 @@ final class NotchModel {
     /// Everything going on, most important first (`NotchActivityLogic.resolveAll`).
     var contextualActivities: [NotchActivity] {
         guard scenario == nil else { return [] }
+        // Avoid observing sources that can't contribute to the current arrangement.
+        let enabled = Set(settings.modules)
         let inputs = NotchActivityInputs(
-            agentRequest: AgentsLogic.requestSignal(in: agentHub.sessions),
-            nextEvent: ears.nextEvent,
-            playback: nowPlaying.playbackSignal,
-            usage: usage.contextualSignal,
-            timer: timers.contextualSignal,
-            home: home.contextualSignal
+            agentRequest: enabled.contains(.agents) ? agentHub.requestSignal : nil,
+            nextEvent: enabled.contains(.calendar) ? ears.nextEvent : nil,
+            playback: enabled.contains(.nowPlaying) ? nowPlaying.playbackSignal : nil,
+            usage: enabled.contains(.usage) ? usage.contextualSignal : nil,
+            timer: enabled.contains(.timer) ? timers.contextualSignal : nil,
+            home: enabled.contains(.home) ? home.contextualSignal : nil
         )
-        return NotchActivityLogic.resolveAll(inputs, enabled: Set(settings.modules), now: ears.clock)
+        return NotchActivityLogic.resolveAll(inputs, enabled: enabled, now: ears.clock)
     }
 
     /// What each ear beside the resting notch shows right now (`EarsArrangementLogic`). Design scenarios show
@@ -213,7 +213,7 @@ final class NotchModel {
                           isStale: primary.isStale(limit: UsageStore.staleAfter))
         case .agents:
             guard settings.isEnabled(.agents) else { return nil }
-            let counts = AgentsLogic.counts(agentHub.sessions)
+            let counts = agentHub.counts
             return counts.active > 0 ? .agents(counts) : nil
         }
     }

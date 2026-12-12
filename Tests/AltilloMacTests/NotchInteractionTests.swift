@@ -180,9 +180,9 @@ struct NotchInteractionTests {
         let model = NotchModel(settings: AltilloSettings(defaults: Self.makeDefaults()))
         model.state = .peek
         model.alert = .demoMeeting
-        #expect(NotchChrome.face(for: model) == .peek(.alert))
+        #expect(NotchChrome(model: model).face == .peek(.alert))
         model.alert = nil
-        #expect(NotchChrome.face(for: model) != .peek(.alert))
+        #expect(NotchChrome(model: model).face != .peek(.alert))
     }
 
     // MARK: Shortcut

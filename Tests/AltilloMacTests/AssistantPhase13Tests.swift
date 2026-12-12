@@ -131,7 +131,9 @@ struct AssistantPhase13Tests {
     }
 
     @Test func theChipFollowsTheStore() async throws {
-        let store = AssistantStore(saved: AssistantSavedStore(fileURL: try scratch().appendingPathComponent("s.json")))
+        let folder = try scratch()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let store = AssistantStore(saved: AssistantSavedStore(fileURL: folder.appendingPathComponent("s.json")))
         #expect(store.attachment == nil)
         store.attach([ShelfItem(kind: .text("Hello"), displayName: "Hello")])
         #expect(store.isAttaching)
@@ -594,11 +596,13 @@ struct AssistantPhase13Tests {
     }
 
     @Test func dictatedWordsFollowWhatWasTyped() async throws {
+        let folder = try scratch()
+        defer { try? FileManager.default.removeItem(at: folder) }
         let recognizer = FakeRecognizer()
         let scheduler = ManualScheduler()
         let dictation = AssistantDictation(recognizer: recognizer, scheduler: scheduler)
         let store = AssistantStore(dictation: dictation,
-                                   saved: AssistantSavedStore(fileURL: try scratch().appendingPathComponent("s.json")))
+                                   saved: AssistantSavedStore(fileURL: folder.appendingPathComponent("s.json")))
         store.draft = "Translate:"
         store.toggleDictation()
         for _ in 0..<100 where dictation.state != .listening { await Task.yield() }
