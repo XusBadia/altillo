@@ -51,6 +51,9 @@ final class NotchCoordinator {
     private var scrollMonitor: Any?
     private var swipe = SwipeTracker()
     private let hotKey = GlobalHotKey()
+    private let screenshotWatcher = ScreenshotWatcher()
+    /// Request ID the user has already opened via `⌃⌥Y` / `⌃⌥N` (R33): a second press decides on this ID only.
+    private var hotkeyFocusedRequestID: String?
     /// The app in front when the clipboard's shortcut opened the notch: where a picked slip is pasted.
     private var pasteTarget: NSRunningApplication?
     private lazy var calendarAlerts = CalendarAlertSource(ears: model.ears) { [weak self] in self?.post($0) }
@@ -168,6 +171,7 @@ final class NotchCoordinator {
         model.mail.onRevocation = { [weak self] messageID in self?.revokeMailAlert(messageID) }
         observeMailFilters()
         observeSettings()
+        observeAgentHotKeys()
         // AI usage: last numbers from disk at once, then its own 5-minute rhythm (paused while the Mac sleeps).
         model.usage.postAlert = { [weak self] alert in self?.post(alert) }
         model.usage.start()
@@ -241,6 +245,7 @@ final class NotchCoordinator {
         if let scrollMonitor { NSEvent.removeMonitor(scrollMonitor) }
         scrollMonitor = nil
         hotKey.unregister()
+        screenshotWatcher.stop()
         calendarAlerts.stop()
         nowPlayingAlerts.update(enabled: false)
         homeAlerts.update(enabled: false)
@@ -1004,6 +1009,100 @@ final class NotchCoordinator {
         model.clipboard.requestSearchFocus()
     }
 
+    // MARK: - Agent global shortcuts (R33) & auto screenshots (R63)
+
+    private func observeAgentHotKeys() {
+        withObservationTracking {
+            _ = model.agentSessions
+            _ = model.state
+            _ = model.module
+        } onChange: { [weak self] in
+            Task { @MainActor [weak self] in
+                guard let self, self.isStarted else { return }
+                self.observeAgentHotKeys()
+            }
+        }
+        syncAgentHotKeys()
+    }
+
+    private func activeAnswerableAgentRequest() -> (session: AgentSession, request: AgentPermissionRequest)? {
+        guard model.scenario == nil, model.settings.modules.contains(.agents) else { return nil }
+        let now = Date()
+        for session in AgentsLogic.ordered(model.agentSessions) {
+            guard session.source != .sessionFile,
+                  session.phase == .waitingPermission,
+                  let request = session.pendingRequest,
+                  !AgentsLogic.isExpired(request, now: now) else { continue }
+            return (session, request)
+        }
+        return nil
+    }
+
+    private func syncAgentHotKeys() {
+        guard let active = activeAnswerableAgentRequest() else {
+            hotkeyFocusedRequestID = nil
+            hotKey.unregister(.agentAllow)
+            hotKey.unregister(.agentDeny)
+            return
+        }
+        if model.state != .open || model.module != .agents || hotkeyFocusedRequestID != active.request.id {
+            if model.state != .open || model.module != .agents {
+                hotkeyFocusedRequestID = nil
+            }
+        }
+        _ = hotKey.register(.agentAllow, combo: GlobalHotKey.agentAllowCombo) { [weak self] in
+            self?.handleAgentHotKey(allow: true)
+        }
+        _ = hotKey.register(.agentDeny, combo: GlobalHotKey.agentDenyCombo) { [weak self] in
+            self?.handleAgentHotKey(allow: false)
+        }
+    }
+
+    /// Two-step safe shortcut: first press opens the notch on Agents so the user sees the project and exact command;
+    /// second press bound to that exact request ID decides (dangerous requests still require holding Allow in UI).
+    private func handleAgentHotKey(allow: Bool) {
+        guard let active = activeAnswerableAgentRequest() else {
+            hotkeyFocusedRequestID = nil
+            return
+        }
+        let isFocused = model.state == .open && model.module == .agents && hotkeyFocusedRequestID == active.request.id
+        if !isFocused {
+            moveLiveForAttention()
+            indicatorTarget = nil
+            model.alert = nil
+            cancel(.alert)
+            model.jump(to: .agents)
+            machine = NotchStateMachine(state: .open, opensOnHover: model.settings.opensOnHover)
+            apply(preferredModule: .agents)
+            window?.panel.makeKey()
+            hotkeyFocusedRequestID = active.request.id
+            return
+        }
+        if allow {
+            if active.request.isDangerous || !(active.request.prompt?.options.isEmpty ?? true) {
+                NSSound.beep()
+                return
+            }
+            model.agentHub.decide(active.request.id, .allow)
+        } else {
+            model.agentHub.decide(active.request.id, .deny)
+        }
+        hotkeyFocusedRequestID = nil
+        if model.settings.hapticsEnabled {
+            NSHapticFeedbackManager.defaultPerformer.perform(.generic, performanceTime: .now)
+        }
+    }
+
+    private func ingestScreenshot(_ url: URL) {
+        guard model.scenario == nil, model.settings.autoAddScreenshotsToShelf else { return }
+        guard let (item, _) = try? FileIngest.standard.ingest(fileAt: url) else { return }
+        // Avoid duplicating a reference already on the shelf.
+        if model.shelf.contains(where: { $0.fileURL?.standardizedFileURL == item.fileURL?.standardizedFileURL }) {
+            return
+        }
+        add([item])
+    }
+
     /// Closes the notch, brings back the app that was in front and presses ⌘V there. Only with Accessibility
     /// (macOS asks for it to send keys to another app); without it the slip is copied and that's all.
     private func pasteIntoFrontApp() {
@@ -1096,6 +1195,10 @@ final class NotchCoordinator {
         settings.clipboardHotKeyProblem = clipboardAccepted
             ? nil
             : String(localized: "Another app already uses this shortcut. Pick a different one.")
+        screenshotWatcher.update(enabled: settings.autoAddScreenshotsToShelf) { [weak self] url in
+            self?.ingestScreenshot(url)
+        }
+        syncAgentHotKeys()
         calendarAlerts.update(
             alerts: settings.alertsForCalendar && settings.modules.contains(.calendar),
             nextEvent: EarsLogic.watchesCalendar(left: settings.leftEar, right: settings.rightEar, modules: settings.modules),

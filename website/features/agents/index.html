@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Live Coding Agents in Your Mac Notch — Altillo</title>
+<meta name="description" content="Follow Claude Code, Codex, Gemini CLI, Copilot CLI, Cursor and OpenCode in your Mac’s notch. Approve, deny or reply without leaving what you are doing.">
+<link rel="canonical" href="https://altillo.app/features/agents/">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/altillo-icon.png" type="image/png">
+<link rel="stylesheet" href="/src/feature.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar__inner">
+    <a class="brand" href="/"><img src="/altillo-icon.png" alt="" width="22" height="22"><span>altillo</span></a>
+    <nav class="topbar__links" aria-label="Primary">
+      <a href="/features/">All features</a>
+      <a href="/features/ai-usage/">AI usage</a>
+      <a href="https://github.com/XusBadia/altillo">GitHub</a>
+      <a class="btn btn--amber btn--sm" href="https://github.com/XusBadia/altillo/releases/latest">Download</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <p class="crumb"><a href="/">Altillo</a> <span>/</span> <a href="/features/">Features</a> <span>/</span> <span>Live agents</span></p>
+  <div class="hero-f">
+    <h1>Answer coding agents from the <em>notch.</em></h1>
+    <p class="lede">When Claude Code, Codex or OpenCode needs permission or finishes a task, Altillo knocks gently beside the notch so you can review the exact command and decide without breaking flow.</p>
+    <div class="ctas">
+      <a class="btn btn--amber" href="https://github.com/XusBadia/altillo/releases/latest">Download for Mac</a>
+      <a class="btn btn--ghost" href="/#features">Try it in the live demo</a>
+    </div>
+  </div>
+
+  <div class="grid">
+    <article class="card card--dark">
+      <span class="card__kicker">Supported agents</span>
+      <h2>Six CLIs, one quiet place</h2>
+      <ul>
+        <li><strong>Claude Code:</strong> live hooks, approve/deny, allow for this session, and follow-up replies.</li>
+        <li><strong>Codex:</strong> live hooks, approve/deny, and session tracking.</li>
+        <li><strong>OpenCode:</strong> connects over its local API with no hook file edits required.</li>
+        <li><strong>Gemini CLI, Copilot CLI &amp; Cursor:</strong> live status, activity and finished-work summaries.</li>
+      </ul>
+    </article>
+
+    <article class="card">
+      <span class="card__kicker">Safety by design</span>
+      <h2>Never approves on its own</h2>
+      <ul>
+        <li>Shows the exact command and project folder before you decide.</li>
+        <li>Flags dangerous commands (such as <code>rm -rf</code> or force pushes) with explicit confirmation.</li>
+        <li>If Altillo is closed or times out, <code>altillo-hook</code> prints nothing and exits 0 — the agent asks in your terminal as usual.</li>
+        <li>Built-in <strong>Prepare to Uninstall…</strong> removes only Altillo’s hook entries cleanly.</li>
+      </ul>
+    </article>
+  </div>
+
+  <section class="section">
+    <h2>How local hooks work</h2>
+    <p>Altillo bundles a tiny native CLI (<code>altillo-hook</code>) that talks to the app over a private Unix socket on your Mac. In <strong>Settings › Sections › Agents</strong>, Altillo shows the exact JSON diff before installing a hook, backs up your existing config, and never touches other tools’ hooks.</p>
+  </section>
+
+  <section class="cta-band">
+    <div>
+      <h2>Keep coding. Let the notch knock.</h2>
+      <p>Free, MIT open source, native Swift for macOS 26+.</p>
+    </div>
+    <a class="btn btn--amber" href="https://github.com/XusBadia/altillo/releases/latest">Download for Mac</a>
+  </section>
+</main>
+
+<footer class="footer">
+  <div class="footer__inner">
+    <span>© 2026 Altillo</span>
+    <nav aria-label="Footer">
+      <a href="/">Home</a>
+      <a href="/features/">All features</a>
+      <a href="/privacy/">Privacy</a>
+      <a href="https://github.com/XusBadia/altillo">GitHub</a>
+    </nav>
+  </div>
+</footer>
+</body>
+</html>

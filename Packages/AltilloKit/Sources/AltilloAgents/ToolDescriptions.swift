@@ -70,6 +70,30 @@ public enum ToolDescriptions {
         return call.input["question"].nonEmptyString ?? call.input["prompt"].nonEmptyString
     }
 
+    /// Structured question prompt when `call` is a single-question, single-select `AskUserQuestion` with 2–4 options,
+    /// or a plan approval prompt when `call` is `ExitPlanMode` (R62).
+    public static func questionPrompt(in call: AgentToolCall) -> AgentQuestionPrompt? {
+        if call.name == "ExitPlanMode" {
+            let summary = call.input["plan"].nonEmptyString
+                ?? "Approve the plan to start implementing"
+            return AgentQuestionPrompt(question: summary.firstLine(limit: 140), header: "Plan", options: [], isPlanExit: true)
+        }
+        guard call.name == "AskUserQuestion",
+              let questions = call.input["questions"]?.array,
+              questions.count == 1,
+              let first = questions.first,
+              first["multiSelect"]?.bool != true,
+              let question = first["question"].nonEmptyString,
+              let rawOptions = first["options"]?.array,
+              (2...4).contains(rawOptions.count) else { return nil }
+        let options: [AgentQuestionPrompt.Option] = rawOptions.compactMap { item in
+            guard let label = item["label"].nonEmptyString else { return nil }
+            return AgentQuestionPrompt.Option(label: label, description: item["description"].nonEmptyString)
+        }
+        guard options.count == rawOptions.count else { return nil }
+        return AgentQuestionPrompt(question: question, header: first["header"].nonEmptyString, options: options)
+    }
+
     /// Builds the card for a permission request. `id` is the wire request id the hook waits on.
     public static func permissionRequest(
         id: String, agent: AgentKind, call: AgentToolCall, suggestions: [JSONValue], cwd: String?,
@@ -78,8 +102,14 @@ public enum ToolDescriptions {
         var summary: String
         var detail: String?
         var danger: DangerAssessment?
+        let prompt = agent == .claude ? questionPrompt(in: call) : nil
 
-        if let command = call.command {
+        if let prompt {
+            summary = prompt.question
+            if prompt.isPlanExit {
+                detail = call.input["plan"].nonEmptyString.map { String($0.prefix(2000)) }
+            }
+        } else if let command = call.command {
             summary = command.firstLine(limit: 120)
             let description = call.input["description"].nonEmptyString
             let fullCommand = command.count > summary.count || command.contains("\n") ? command : nil
@@ -105,9 +135,9 @@ public enum ToolDescriptions {
         return AgentPermissionRequest(
             id: id, toolName: call.name, summary: summary, detail: detail?.isEmpty == true ? nil : detail,
             isDangerous: danger != nil,
-            canAllowForSession: ClaudeSessionPermissions.canAllowForSession(agent: agent, call: call,
-                                                                           suggestions: suggestions),
-            requestedAt: requestedAt, expiresAt: expiresAt)
+            canAllowForSession: prompt == nil && ClaudeSessionPermissions.canAllowForSession(agent: agent, call: call,
+                                                                                             suggestions: suggestions),
+            prompt: prompt, requestedAt: requestedAt, expiresAt: expiresAt)
     }
 
     /// First lines of an edit: `old → new` for Edit, the content head for Write, the patch head for apply_patch.

@@ -68,14 +68,16 @@ final class AgentSocketServer: @unchecked Sendable {
         }
     }
 
-    /// Answers a waiting hook (`text`: a reply typed in the notch, with `.reply`). False when that hook is gone (it
-    /// timed out or was killed).
+    /// Answers a waiting hook (`text`: a reply typed in the notch, with `.reply`; `answers`: selected option for
+    /// `AskUserQuestion`, with `.answer`). False when that hook is gone (it timed out or was killed).
     @discardableResult
-    func reply(requestID: String, decision: WireDecision, text: String? = nil) -> Bool {
+    func reply(requestID: String, decision: WireDecision, text: String? = nil,
+               answers: [String: String]? = nil) -> Bool {
         queue.sync {
             guard let fd = waiting.removeValue(forKey: requestID), let connection = connections[fd] else { return false }
             connection.requestID = nil
-            let delivered = AgentWire.frame(HookReply(requestID: requestID, decision: decision, text: text))
+            let delivered = AgentWire.frame(HookReply(requestID: requestID, decision: decision, text: text,
+                                                      answers: answers))
                 .map { UnixSocket.writeAll(fd, $0, timeout: 1) } ?? false
             connection.source?.cancel()
             connections[fd] = nil

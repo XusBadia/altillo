@@ -66,12 +66,21 @@ public enum AgentStateMachine {
             session.activity = event.subagentID == nil ? "Thinking" : session.activity
 
         case .permissionRequested(let call, let suggestions):
-            let request = permission ?? ToolDescriptions.permissionRequest(
-                id: UUID().uuidString, agent: event.agent, call: call, suggestions: suggestions, cwd: session.cwd,
-                requestedAt: now, expiresAt: nil)
-            session.phase = .waitingPermission
-            session.pendingRequest = request
-            session.activity = ToolDescriptions.activity(for: call, cwd: session.cwd)
+            if HookRunner.interactivePromptTools.contains(call.name), permission?.isExpired == true {
+                session.phase = .waitingAnswer
+                session.pendingRequest = nil
+                session.activity = ToolDescriptions.activity(for: call, cwd: session.cwd)
+                if let question = ToolDescriptions.question(in: call) {
+                    session.lastMessage = question
+                }
+            } else {
+                let request = permission ?? ToolDescriptions.permissionRequest(
+                    id: UUID().uuidString, agent: event.agent, call: call, suggestions: suggestions, cwd: session.cwd,
+                    requestedAt: now, expiresAt: nil)
+                session.phase = .waitingPermission
+                session.pendingRequest = request
+                session.activity = ToolDescriptions.activity(for: call, cwd: session.cwd)
+            }
 
         case .notification(let type, let message, _):
             switch type {

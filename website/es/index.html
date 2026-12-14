@@ -80,6 +80,8 @@
 
 <main id="top">
 
+<div class="band band--day">
+
 <!-- ============================================================ HERO ===== -->
 <section class="hero" id="hero" aria-labelledby="hero-title">
   <div class="hero__pin">
@@ -188,6 +190,14 @@
     <p class="lede reveal">Incluso cerrado, el notch te cuenta lo que importa. Acerca el cursor, suelta un archivo encima, dale al play. Nada es de verdad — salvo la música.</p>
   </div>
 
+  <div class="try__moments" role="group" aria-label="Momentos rápidos">
+    <span class="try__moments-label">Prueba un momento:</span>
+    <button type="button" class="moment-btn" data-moment="agents"><i class="dot"></i>Claude llama a la puerta</button>
+    <button type="button" class="moment-btn" data-moment="music">Pon música</button>
+    <button type="button" class="moment-btn" data-moment="usage">Mira tus cuotas</button>
+    <button type="button" class="moment-btn" data-moment="shelf">Abre el Altillo</button>
+  </div>
+
   <div class="try__chips" role="group" aria-label="Mostrar un módulo">
     <button type="button" aria-controls="demo" data-show="shelf">Altillo</button>
     <button type="button" aria-controls="demo" data-show="ask">Pregunta</button>
@@ -267,6 +277,140 @@
     </div>
   </div>
 </section>
+
+<!-- ============================================= BESIDE THE NOTCH ======== -->
+<section class="ears-lab" id="ears" aria-labelledby="ears-title">
+  <div class="feature__head">
+    <p class="eyebrow">A los lados del notch</p>
+    <h2 id="ears-title" class="lines"><span class="ln">Útil incluso</span> <span class="ln">cuando está <em class="serif">cerrado.</em></span></h2>
+    <p class="lede reveal">Cada lado crece lo justo para lo que importa ahora. Elige tu combinación o deja que «Lo que importa ahora» cambie solo.</p>
+  </div>
+
+  <div class="ears-lab__stage reveal">
+    <div class="ears-lab__screen">
+      <div class="ears-lab__menubar" aria-hidden="true">
+        <span> &nbsp; Finder &nbsp; Archivo &nbsp; Edición &nbsp; Ver</span>
+        <span>Wi-Fi &nbsp; 94% &nbsp; 14:48</span>
+      </div>
+      <div class="ears-lab__notch-wrap" aria-live="polite">
+        <div class="an an-notch an-notch--fit">
+          <span class="an-fear an-fear--l" id="ears-left"></span>
+          <span class="an-fear an-fear--r" id="ears-right"></span>
+        </div>
+      </div>
+      <p class="ears-lab__caption" id="ears-caption">Empieza una reunión — Altillo la sube junto a lo que suena.</p>
+    </div>
+
+    <div class="ears-lab__controls">
+      <div class="ears-lab__auto">
+        <div class="ears-lab__auto-copy">
+          <strong>Lo que importa ahora</strong>
+          <span>Prueba cómo se adapta Altillo automáticamente a tu día.</span>
+        </div>
+        <div class="ears-lab__pills" role="group" aria-label="Escenarios automáticos">
+          <button type="button" class="ear-pill" data-ear-preset="meeting" aria-pressed="true">Reunión cerca</button>
+          <button type="button" class="ear-pill" data-ear-preset="agent" aria-pressed="false">Agente llamando</button>
+          <button type="button" class="ear-pill" data-ear-preset="focus" aria-pressed="false">Sesión de foco</button>
+        </div>
+      </div>
+
+      <div>
+        <span class="ears-lab__group-label">Oreja izquierda</span>
+        <div class="ears-lab__pills" role="group" aria-label="Oreja izquierda">
+          <button type="button" class="ear-pill" data-ear-left="calendar" aria-pressed="true">Agenda</button>
+          <button type="button" class="ear-pill" data-ear-left="agents" aria-pressed="false">Agentes</button>
+          <button type="button" class="ear-pill" data-ear-left="usage" aria-pressed="false">Uso de IA</button>
+          <button type="button" class="ear-pill" data-ear-left="timer" aria-pressed="false">Temporizador</button>
+          <button type="button" class="ear-pill" data-ear-left="none" aria-pressed="false">Vacío</button>
+        </div>
+      </div>
+
+      <div>
+        <span class="ears-lab__group-label">Oreja derecha</span>
+        <div class="ears-lab__pills" role="group" aria-label="Oreja derecha">
+          <button type="button" class="ear-pill" data-ear-right="music" aria-pressed="true">Sonando</button>
+          <button type="button" class="ear-pill" data-ear-right="shelf" aria-pressed="false">Altillo</button>
+          <button type="button" class="ear-pill" data-ear-right="usage" aria-pressed="false">Uso de IA</button>
+          <button type="button" class="ear-pill" data-ear-right="timer" aria-pressed="false">Temporizador</button>
+          <button type="button" class="ear-pill" data-ear-right="none" aria-pressed="false">Vacío</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- =============================================== MORE IN THE NOTCH ===== -->
+<section class="more-strip" aria-labelledby="more-title">
+  <div class="feature__head">
+    <p class="eyebrow">También arriba</p>
+    <h2 id="more-title" class="lines"><span class="ln">Herramientas tranquilas,</span> <span class="ln">cuando hacen falta.</span></h2>
+    <p class="lede reveal">Activa solo los módulos que uses. Todo queda fuera de la vista hasta que acercas el cursor o lo llamas.</p>
+  </div>
+
+  <div class="more-strip__grid">
+    <article class="more-card more-card--cream">
+      <div>
+        <span class="more-card__kicker">Home Assistant · Beta</span>
+        <h3>Casa</h3>
+        <p>Enciende luces, regula intensidad, sube persianas, lanza escenas y mira quién llama al timbre desde el notch.</p>
+      </div>
+      <a class="more-card__link" href="/features/home/">Ver Casa ›</a>
+    </article>
+
+    <article class="more-card more-card--sky">
+      <div>
+        <span class="more-card__kicker">Apple Mail · Opcional</span>
+        <h3>Correo y códigos</h3>
+        <p>Códigos de inicio de sesión y enlaces mágicos aparecen arriba y se borran de memoria a los cinco minutos.</p>
+      </div>
+      <a class="more-card__link" href="/features/mail/">Ver Correo ›</a>
+    </article>
+
+    <article class="more-card more-card--sage">
+      <div>
+        <span class="more-card__kicker">Foco</span>
+        <h3>Temporizadores y Pomodoro</h3>
+        <p>Lleva varios temporizadores con nombre o un ciclo Pomodoro persistente con cuenta atrás en la oreja.</p>
+      </div>
+      <a class="more-card__link" href="/features/">Las 16 funciones ›</a>
+    </article>
+
+    <article class="more-card more-card--stone">
+      <div>
+        <span class="more-card__kicker">OCR en el dispositivo</span>
+        <h3>Portapapeles</h3>
+        <p>Busca texto, imágenes y archivos copiados con reconocimiento de texto local y elementos fijados.</p>
+      </div>
+      <a class="more-card__link" href="/features/">Las 16 funciones ›</a>
+    </article>
+
+    <article class="more-card more-card--rose">
+      <div>
+        <span class="more-card__kicker">Utilidades</span>
+        <h3>Mantener despierto y Recordatorios</h3>
+        <p>Evita que el Mac se duerma durante 30 min, 1 h o 2 h y marca tus Recordatorios de Apple desde arriba.</p>
+      </div>
+      <a class="more-card__link" href="/features/">Las 16 funciones ›</a>
+    </article>
+
+    <article class="more-card more-card--cream">
+      <div>
+        <span class="more-card__kicker">Automatización</span>
+        <h3>Notas y Atajos</h3>
+        <p>Apunta una nota rápida que puedes arrastrar a cualquier app y ejecuta tus Atajos favoritos en un clic.</p>
+      </div>
+      <a class="more-card__link" href="/features/">Las 16 funciones ›</a>
+    </article>
+  </div>
+
+  <div class="more-strip__foot">
+    <a class="btn btn--ghost" href="/features/">Ver todas las funciones <span class="chev" aria-hidden="true">›</span></a>
+  </div>
+</section>
+
+</div><!-- /.band--day -->
+
+<div class="band band--night">
 
 <!-- ======================================================= BENTO ========= -->
 <section class="bento-wrap" aria-labelledby="bento-title">
@@ -645,6 +789,64 @@
   </div>
 </section>
 
+<!-- ================================================ WHAT IT DOESN'T DO === -->
+<section class="non-goals" aria-labelledby="nongoals-title">
+  <div class="non-goals__box reveal">
+    <div class="non-goals__head">
+      <p class="eyebrow">Por principio</p>
+      <h2 id="nongoals-title">Lo que Altillo no hace.</h2>
+    </div>
+    <div class="non-goals__grid">
+      <div class="non-goal">
+        <h3>Sin servidores ni telemetría de Altillo</h3>
+        <p>No hay cuenta que crear, ni SDK de analítica, ni nube intermedia. Las consultas de uso salen de tu Mac directamente hacia cada proveedor.</p>
+      </div>
+      <div class="non-goal">
+        <h3>Nunca aprueba acciones por ti</h3>
+        <p>Altillo nunca auto-aprueba comandos ni agrupa permisos en lote. Si Altillo está cerrado, tus agentes siguen preguntando en el terminal con normalidad.</p>
+      </div>
+      <div class="non-goal">
+        <h3>Sin dashboards decorativos de CPU/RAM</h3>
+        <p>Nada de indicadores constantes ni muros de widgets compitiendo por tu atención. El notch habla solo cuando algo importa.</p>
+      </div>
+      <div class="non-goal">
+        <h3>Sin suscripciones ni muros de pago</h3>
+        <p>Código abierto MIT, firmado y notarizado con actualizaciones Sparkle. Lee el código, compílalo o descárgalo gratis.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ FAQ ====== -->
+<section class="faq" id="faq" aria-labelledby="faq-title">
+  <div class="feature__head">
+    <p class="eyebrow">Preguntas frecuentes</p>
+    <h2 id="faq-title" class="lines"><span class="ln">Dudas</span> <span class="ln">habituales.</span></h2>
+  </div>
+  <div class="faq__list">
+    <details class="faq__item">
+      <summary>¿Qué versiones de macOS y pantallas son compatibles?</summary>
+      <p>Altillo requiere macOS 26 o posterior. Funciona tanto en MacBook con notch físico como en monitores externos o Mac sin notch, donde se ancla limpiamente en el borde superior central.</p>
+    </details>
+    <details class="faq__item">
+      <summary>¿Con qué agentes de programación funciona?</summary>
+      <p>Sigue sesiones de Claude Code, Codex, Gemini CLI, Copilot CLI, Cursor y OpenCode. Puedes aprobar, denegar o responder desde el notch cuando los hooks o la API local del agente lo permiten. <a href="/features/agents/">Ver guía de agentes</a>.</p>
+    </details>
+    <details class="faq__item">
+      <summary>¿Es de verdad gratis y de código abierto?</summary>
+      <p>Sí, bajo licencia MIT. Las versiones publicadas están firmadas con certificado Developer ID, notarizadas por Apple y se actualizan con Sparkle. Si quieres apoyar el proyecto, prueba nuestra otra app, <a href="#aurio">Aurio</a>.</p>
+    </details>
+    <details class="faq__item">
+      <summary>¿Cómo protege Altillo mis credenciales y archivos?</summary>
+      <p>Todo se queda en tu Mac. El Altillo guarda referencias a tus archivos sin subir copias, y las credenciales de uso de IA se guardan en el Keychain de tu Mac o en el origen local de cada herramienta. <a href="/es/privacidad/">Leer el contrato de privacidad</a>.</p>
+    </details>
+    <details class="faq__item">
+      <summary>¿Qué diferencia hay en el Cajón entre macOS 26 y macOS 27?</summary>
+      <p>En macOS 27 con permiso de Accesibilidad, el Cajón oculta por completo los iconos elegidos de la barra de menús y los abre dentro de Altillo. En macOS 26 los lista y abre sus menús sin ocultarlos de la barra del sistema.</p>
+    </details>
+  </div>
+</section>
+
 <!-- ========================================================= AURIO ======= -->
 <section class="aurio" id="aurio" aria-labelledby="aurio-title">
   <div class="aurio__card reveal">
@@ -703,12 +905,15 @@
   </div>
 </section>
 
+</div><!-- /.band--night -->
+
 </main>
 
 <footer class="footer" id="footer">
   <div class="footer__inner">
     <span>© 2026 Altillo</span>
     <nav aria-label="Pie de página">
+      <a href="/features/">Funciones</a>
       <a href="https://github.com/XusBadia/altillo/issues/new?template=bug_report.yml">Soporte</a>
       <a href="/es/privacidad/">Privacidad</a>
       <a href="/es/alternativa-notchnook/">Alternativa a NotchNook</a>

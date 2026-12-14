@@ -25,6 +25,7 @@ const mqSteps = matchMedia("(min-width: 1300px)");
 const hero = $("#hero");
 const pin = $(".hero__pin");
 const nav = $("#nav");
+const nightBand = $(".band--night");
 const H = {
   slab: $(".hero__slab"),
   open: $(".hero__open"),
@@ -121,6 +122,9 @@ function frame() {
   // Nav
   if (mqNarrowNav.matches) nav.classList.toggle("is-scrolled", y > 8);
   else nav.classList.toggle("is-visible", y > 160);
+  if (nightBand) {
+    nav.classList.toggle("is-dark", nightBand.getBoundingClientRect().top <= 56);
+  }
 
   if (!reduce) {
     // Big panels rise and settle: 32 px and 0.97 → in place.
@@ -325,6 +329,20 @@ async function mountTry() {
 
   // Any step or chip is also a button.
   document.addEventListener("click", (e) => {
+    const m = e.target.closest("[data-moment]");
+    if (m) {
+      const id = m.dataset.moment;
+      setPaused(true);
+      setActive(id);
+      showModule(id);
+      if (id === "music") {
+        setTimeout(() => {
+          const playBtn = demoEl.querySelector(".dm-play");
+          if (playBtn && playBtn.getAttribute("aria-pressed") !== "true") playBtn.click();
+        }, 120);
+      }
+      return;
+    }
     const b = e.target.closest("[data-show]");
     if (!b) return;
     setPaused(false);
@@ -463,3 +481,87 @@ async function loadEggs() {
 const idle = window.requestIdleCallback || ((fn) => setTimeout(fn, 200));
 if (document.readyState === "complete") idle(loadEggs);
 else addEventListener("load", () => idle(loadEggs), { once: true });
+
+/* ==========================================================================
+   Beside the notch — Live Ears Configurator
+   ========================================================================== */
+function mountEarsLab() {
+  const root = $("#ears");
+  if (!root) return;
+  const leftSlot = $("#ears-left", root);
+  const rightSlot = $("#ears-right", root);
+  const caption = $("#ears-caption", root);
+  if (!leftSlot || !rightSlot) return;
+
+  const SNIPPETS = {
+    calendar: `<i class="an-i an-i--calendar"></i><span class="an-fear__fig an-amber">12 min</span><span class="an-fear__title an-2">${tr("Standup", "Reunión", "Reunió")}</span>`,
+    music: `<span class="an-fear-sleeve"><span class="an-art"></span></span><span class="an-fear__title">Azotea</span><span class="an-eq4"><i></i><i></i><i></i><i></i></span>`,
+    usage: `<span class="an-ring is-warning"><svg viewBox="0 0 100 100"><circle class="an-ring__track" cx="50" cy="50" r="41.4" stroke-width="17.1"/><circle class="an-ring__arc" cx="50" cy="50" r="41.4" stroke-width="17.1" pathLength="100" stroke-dasharray="85 100" transform="rotate(-90 50 50)"/></svg></span><span class="an-fear__fig" style="color: var(--an-mustard)">85</span><span class="an-fear__name">Claude</span>`,
+    agents: `<i class="an-knock"></i><span class="an-fear__title an-amber">Claude</span>`,
+    shelf: `<i class="an-house"></i><span class="an-fear__fig">6</span><span class="an-fear__title an-2">${tr("files", "archivos", "fitxers")}</span>`,
+    timer: `<i class="an-i an-i--clock"></i><span class="an-fear__fig an-amber">14:20</span><span class="an-fear__title an-2">${tr("Focus", "Foco", "Focus")}</span>`,
+    none: "",
+  };
+
+  const PRESETS = {
+    meeting: {
+      left: "calendar",
+      right: "music",
+      text: tr("A meeting is coming up — Altillo surfaces it beside what's playing.", "Empieza una reunión — Altillo la sube junto a lo que suena.", "Comença una reunió — Altillo la puja al costat del que sona."),
+    },
+    agent: {
+      left: "agents",
+      right: "usage",
+      text: tr("Claude knocks on the door while your session quota stays in view.", "Claude llama a la puerta mientras tu cuota sigue a la vista.", "Claude truca a la porta mentre la teva quota continua a la vista."),
+    },
+    focus: {
+      left: "timer",
+      right: "shelf",
+      text: tr("Focus timer running on the left, your temporary files waiting on the right.", "Temporizador de foco a la izquierda y tus archivos temporales a la derecha.", "Temporitzador de focus a l'esquerra i els teus fitxers temporals a la dreta."),
+    },
+  };
+
+  let state = { left: "calendar", right: "music", preset: "meeting" };
+
+  function render() {
+    const lHtml = SNIPPETS[state.left] || "";
+    const rHtml = SNIPPETS[state.right] || "";
+    leftSlot.innerHTML = lHtml ? `<span class="an-fear__in">${lHtml}</span>` : "";
+    rightSlot.innerHTML = rHtml ? `<span class="an-fear__in">${rHtml}</span>` : "";
+    leftSlot.hidden = !lHtml;
+    rightSlot.hidden = !rHtml;
+
+    $$("[data-ear-left]", root).forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.earLeft === state.left)));
+    $$("[data-ear-right]", root).forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.earRight === state.right)));
+    $$("[data-ear-preset]", root).forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.earPreset === state.preset)));
+  }
+
+  root.addEventListener("click", (e) => {
+    const presetBtn = e.target.closest("[data-ear-preset]");
+    if (presetBtn) {
+      const key = presetBtn.dataset.earPreset;
+      const p = PRESETS[key];
+      if (!p) return;
+      state = { left: p.left, right: p.right, preset: key };
+      if (caption) caption.textContent = p.text;
+      render();
+      return;
+    }
+    const leftBtn = e.target.closest("[data-ear-left]");
+    if (leftBtn) {
+      state = { ...state, left: leftBtn.dataset.earLeft, preset: "" };
+      if (caption) caption.textContent = tr("Custom layout — each side grows to fit what it says.", "Combinación propia — cada lado crece lo justo para lo que dice.", "Combinació pròpia — cada costat creix el just per al que diu.");
+      render();
+      return;
+    }
+    const rightBtn = e.target.closest("[data-ear-right]");
+    if (rightBtn) {
+      state = { ...state, right: rightBtn.dataset.earRight, preset: "" };
+      if (caption) caption.textContent = tr("Custom layout — each side grows to fit what it says.", "Combinación propia — cada lado crece lo justo para lo que dice.", "Combinació pròpia — cada costat creix el just per al que diu.");
+      render();
+    }
+  });
+
+  render();
+}
+mountEarsLab();

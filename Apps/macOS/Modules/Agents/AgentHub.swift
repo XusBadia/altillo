@@ -206,6 +206,17 @@ final class AgentHub {
         }
     }
 
+    /// The user picked an option for a structured `AskUserQuestion` prompt in the notch (R62).
+    func answer(_ requestID: String, question: String, label: String) {
+        guard let sessionID = requestOwners[requestID], let session = byID[sessionID] else { return }
+        let delivered = server?.reply(requestID: requestID, decision: .answer, answers: [question: label]) ?? false
+        if delivered {
+            resolve(requestID, in: session, decision: .allow)
+        } else {
+            update(AgentStateMachine.expirePermission(requestID, in: session, at: now()))
+        }
+    }
+
     /// Sends what the user typed to a session waiting for their next message (phase 14; Ask uses it too).
     /// True when it was handed to the agent: a stop hook holding the turn open (the agent carries on with it) or
     /// OpenCode's server (a new message). False when nothing can take a reply now (no hook waiting, it gave up, the

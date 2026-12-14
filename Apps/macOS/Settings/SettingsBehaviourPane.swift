@@ -275,6 +275,15 @@ struct SettingsSectionBehaviourOptions: View {
                     isOn: $settings.showHintOnEmptyShelf
                 )
                 .help("Show the drop-files reminder when the shelf is empty")
+
+                SettingsCardDivider()
+
+                SettingsToggleRow(
+                    "Add new screenshots to the shelf",
+                    detail: "Each new macOS screenshot appears up top as a reference so you can drag or share it right away.",
+                    isOn: $settings.autoAddScreenshotsToShelf
+                )
+                .help("Automatically place references to new macOS screenshots on the shelf")
             }
         }
     }

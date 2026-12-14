@@ -23,6 +23,8 @@ conectadas. El objetivo es encontrar flujos útiles, no estimar tamaño de merca
 | [Paste](paste.md) · [fuente](https://pasteapp.io/help/using-paste-stack) | Composición desde el portapapeles. | R26. |
 | [MeetingBar](meetingbar.md) · [fuente](https://github.com/leits/MeetingBar) | Reuniones desde la barra. | R40, R41, R44. |
 | [NotchBay](notchbay.md) · [fuente](https://notchbay.com/) | Llamadas y dictado. | R45, R51. |
+| [Perch (Windows)](perch-windows.md) · [fuente](https://perchnotch.com/) | Micro-flujos de agentes, capturas, servidores locales y web de estudio luminoso. | R19, R33, R37, R62–R65; rediseño web Día y Noche. |
+| [Perch (macOS)](perch-macos.md) · [fuente](https://www.synaptivetechnology.com/perch) | Hub generalista con snippets, clima y Home Dashboard. | R27. |
 
 MacNotch queda en seguimiento: la lectura de su web no devolvió contenido
 utilizable en esta revisión. Las afirmaciones del informe de septiembre no se

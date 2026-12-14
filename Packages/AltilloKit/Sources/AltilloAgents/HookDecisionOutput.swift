@@ -18,13 +18,18 @@ public enum HookDecisionOutput {
     public static let denyMessage = "The user denied this from Altillo."
 
     /// The stdout bytes for `decision`, or nil to print nothing.
-    public static func output(agent: AgentKind, decision: WireDecision, payload: JSONValue) -> Data? {
+    public static func output(agent: AgentKind, decision: WireDecision, payload: JSONValue,
+                              answers: [String: String]? = nil, text: String? = nil) -> Data? {
         let decisionObject: [String: JSONValue]
         switch decision {
         case .none, .reply:
             return nil
         case .deny:
-            decisionObject = ["behavior": .string("deny"), "message": .string(denyMessage)]
+            let message = text?.trimmingCharacters(in: .whitespacesAndNewlines)
+            decisionObject = [
+                "behavior": .string("deny"),
+                "message": .string(message?.isEmpty == false ? message! : denyMessage),
+            ]
         case .allow:
             decisionObject = ["behavior": .string("allow")]
         case .allowForSession:
@@ -34,6 +39,17 @@ public enum HookDecisionOutput {
                 if !updates.isEmpty { object["updatedPermissions"] = .array(updates) }
             }
             decisionObject = object
+        case .answer:
+            guard agent == .claude, let answers, !answers.isEmpty,
+                  let questions = payload["tool_input"]?["questions"] else { return nil }
+            let mapped = answers.mapValues(JSONValue.string)
+            decisionObject = [
+                "behavior": .string("allow"),
+                "updatedInput": .object([
+                    "questions": questions,
+                    "answers": .object(mapped),
+                ]),
+            ]
         }
         let output: JSONValue = .object([
             "hookSpecificOutput": .object([

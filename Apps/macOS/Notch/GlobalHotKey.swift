@@ -9,7 +9,13 @@ final class GlobalHotKey {
     enum Slot: UInt32, CaseIterable {
         case assistant = 1
         case clipboard = 2
+        /// Dynamic slots registered only while an agent permission request is pending (R33).
+        case agentAllow = 3
+        case agentDeny = 4
     }
+
+    static let agentAllowCombo = Combo(keyCode: UInt32(kVK_ANSI_Y), modifiers: UInt32(controlKey | optionKey), title: "⌃⌥Y")
+    static let agentDenyCombo = Combo(keyCode: UInt32(kVK_ANSI_N), modifiers: UInt32(controlKey | optionKey), title: "⌃⌥N")
 
     /// A combination as Carbon wants it, with a name for the log.
     struct Combo: Equatable {

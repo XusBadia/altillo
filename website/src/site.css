@@ -32,6 +32,21 @@
   --spring: cubic-bezier(0.32, 1.28, 0.44, 1);
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 
+  /* Day half ("Estudio Cálido") tokens */
+  --day-bg: #faf8f4;
+  --day-surface: #ffffff;
+  --day-soft: #f2efe9;
+  --day-ink: #141311;
+  --day-ink-2: #5a5751;
+  --day-ink-3: #76726b;
+  --day-hair: rgb(20 19 17 / 0.09);
+  --day-hair-2: rgb(20 19 17 / 0.16);
+  --field-cream: #fbf5ea;
+  --field-sky: #eef5fc;
+  --field-sage: #eef6f0;
+  --field-stone: #f3f1ed;
+  --field-rose: #fbf1ee;
+
   /* Scale of the hero notch (1 = 720 px open panel). */
   --hs: 1.3;
 
@@ -151,14 +166,20 @@ code {
   inset: 0 0 auto;
   z-index: 50;
   height: var(--navh);
-  background: rgb(0 0 0 / 0.72);
+  background: rgb(250 248 244 / 0.82);
+  color: var(--day-ink);
   -webkit-backdrop-filter: saturate(180%) blur(20px);
   backdrop-filter: saturate(180%) blur(20px);
-  border-bottom: 1px solid var(--hair);
+  border-bottom: 1px solid var(--day-hair);
   transform: translateY(-100%);
   opacity: 0;
   visibility: hidden;
-  transition: transform 420ms var(--ease-out), opacity 300ms ease, border-color 300ms ease, visibility 0s linear 420ms;
+  transition: transform 420ms var(--ease-out), opacity 300ms ease, background-color 360ms ease, color 360ms ease, border-color 360ms ease, visibility 0s linear 420ms;
+}
+.nav.is-dark, html.is-night .nav {
+  background: rgb(0 0 0 / 0.78);
+  color: var(--text);
+  border-bottom-color: var(--hair);
 }
 .nav.is-visible { transform: none; opacity: 1; visibility: visible; transition-delay: 0s; }
 .nav__inner {
@@ -170,9 +191,12 @@ code {
   align-items: center;
   justify-content: space-between;
 }
+.nav .brand { color: inherit; }
 .nav__links { display: flex; align-items: center; gap: 30px; font-size: 13px; letter-spacing: -0.005em; }
-.nav__links a:not(.btn) { color: rgb(245 245 247 / 0.8); transition: color 160ms ease; }
-.nav__links a:not(.btn):hover { color: var(--text); }
+.nav__links a:not(.btn) { color: var(--day-ink-2); transition: color 160ms ease; }
+.nav__links a:not(.btn):hover { color: var(--day-ink); }
+.nav.is-dark .nav__links a:not(.btn), html.is-night .nav .nav__links a:not(.btn) { color: rgb(245 245 247 / 0.8); }
+.nav.is-dark .nav__links a:not(.btn):hover, html.is-night .nav .nav__links a:not(.btn):hover { color: var(--text); }
 
 /* ==========================================================================
    HERO — product first: the closed notch springs open into the Shelf on
@@ -945,8 +969,10 @@ html.is-night .btn--amber { box-shadow: inset 0 0 0 0.5px rgb(255 226 168 / 0.7)
   .hero { --top: var(--navh); }
   :root { --egg-peek-top: var(--navh); }
   /* The nav is the menu bar here: always on, the notch hangs from it. */
-  .nav { transform: none; opacity: 1; visibility: visible; background: #000; border-bottom-color: transparent; }
-  .nav.is-scrolled { background: rgb(0 0 0 / 0.72); border-bottom-color: var(--hair); }
+  .nav { transform: none; opacity: 1; visibility: visible; background: var(--day-bg); border-bottom-color: transparent; }
+  .nav.is-scrolled { background: rgb(250 248 244 / 0.86); border-bottom-color: var(--day-hair); }
+  .nav.is-dark, html.is-night .nav { background: #000; border-bottom-color: transparent; }
+  .nav.is-dark.is-scrolled, html.is-night .nav.is-scrolled { background: rgb(0 0 0 / 0.78); border-bottom-color: var(--hair); }
 }
 @media (max-width: 760px) {
   .nav__links a:not(.btn):not(:nth-child(4)) { display: none; }
@@ -1068,6 +1094,446 @@ html.is-night .btn--amber { box-shadow: inset 0 0 0 0.5px rgb(255 226 168 / 0.7)
   .closing__edge { --an-scale: 1.6; }
   .closing__icon { width: 112px; height: 112px; border-radius: 26px; }
   .footer__inner { font-size: 14px; }
+}
+
+/* ==========================================================================
+   SCENARIO C — DÍA Y NOCHE ("Estudio Cálido" → "Desván Nocturno")
+   First half: warm paper studio so the physical black notch pops like real
+   hardware. Second half: pure black attic for Live Agents, AI Usage & code.
+   ========================================================================== */
+.band--day {
+  background: linear-gradient(180deg, var(--day-bg) 0%, #ffffff 42%, var(--day-bg) 100%);
+  color: var(--day-ink);
+  transition: background-color 800ms ease, color 600ms ease;
+}
+.band--day .brand { color: var(--day-ink); }
+.band--day .hero__bar-links { color: var(--day-ink-2); }
+.band--day .hero__bar-links a:hover { color: var(--day-ink); }
+.band--day .hero__halo {
+  background:
+    radial-gradient(ellipse 28% 24% at 50% var(--ph), rgb(255 190 100 / 0.28), transparent 100%),
+    radial-gradient(ellipse 44% 52% at 22% 18%, rgb(169 214 255 / 0.24), transparent 72%),
+    radial-gradient(ellipse 46% 52% at 80% 24%, rgb(255 212 148 / 0.24), transparent 72%),
+    radial-gradient(ellipse 68% 60% at 50% 0, rgb(255 232 198 / 0.35), transparent 75%);
+}
+.band--day .hero__slab {
+  box-shadow:
+    0 0 0 0.5px rgb(0 0 0 / 0.22),
+    0 24px 64px rgb(20 19 17 / 0.22),
+    0 6px 18px rgb(20 19 17 / 0.14);
+}
+.band--day .eyebrow { color: var(--day-ink-2); }
+.band--day .serif { color: #9c5b10; }
+.band--day .hero__sub,
+.band--day .lede { color: var(--day-ink-2); }
+.band--day .fine { color: var(--day-ink-3); }
+.band--day .fine i { color: rgb(20 19 17 / 0.25); }
+.band--day .btn--ghost {
+  color: var(--day-ink);
+  background: rgb(255 255 255 / 0.72);
+  box-shadow: inset 0 0 0 1px var(--day-hair-2), 0 1px 2px rgb(20 19 17 / 0.04);
+}
+.band--day .btn--ghost:hover { background: #ffffff; }
+.band--day code {
+  color: #7a4408;
+  background: rgb(233 173 105 / 0.16);
+  box-shadow: inset 0 0 0 1px rgb(200 132 48 / 0.26);
+}
+
+/* Day-themed interactive demo section */
+.band--day .try__demo {
+  --demo-shadow: 0 32px 90px rgb(20 19 17 / 0.16), 0 8px 24px rgb(20 19 17 / 0.09);
+  --demo-frame-edge: #3a3835;
+}
+.band--day .try__chips button {
+  color: var(--day-ink-2);
+  background: var(--day-surface);
+  box-shadow: inset 0 0 0 1px var(--day-hair-2);
+}
+.band--day .try__chips button[aria-pressed="true"] {
+  color: #2b1a05;
+  background: linear-gradient(#ffc574, var(--bulb));
+  box-shadow: inset 0 0 0 0.5px rgb(255 226 168 / 0.7);
+}
+.band--day .step__label { color: var(--day-ink-3); }
+.band--day .step__title { color: rgb(20 19 17 / 0.4); }
+.band--day .step__btn:hover .step__title { color: var(--day-ink-2); }
+.band--day .step.is-active .step__title { color: var(--day-ink); }
+.band--day .step.is-active .step__label { color: #a65e0b; }
+.band--day .step__body { color: var(--day-ink-2); }
+.band--day .step__fine { color: var(--day-ink-3); }
+.band--day .try__paused {
+  color: var(--day-ink-2);
+  background: var(--day-surface);
+  box-shadow: inset 0 0 0 1px var(--day-hair-2), 0 6px 20px rgb(20 19 17 / 0.08);
+}
+
+/* Quick action moments ("Take Altillo for a spin") */
+.try__moments {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin: -18px auto clamp(28px, 4vw, 44px);
+}
+.try__moments-label {
+  font: 500 13px/1 var(--text-font);
+  color: var(--day-ink-3);
+  margin-right: 4px;
+}
+.moment-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 36px;
+  padding: 0 15px;
+  border: 0;
+  border-radius: 999px;
+  font: 500 14px/1 var(--text-font);
+  letter-spacing: -0.01em;
+  color: var(--day-ink);
+  background: var(--day-surface);
+  box-shadow: inset 0 0 0 1px var(--day-hair-2), 0 2px 8px rgb(20 19 17 / 0.05);
+  cursor: pointer;
+  transition: transform 160ms var(--ease-out), box-shadow 180ms ease, background-color 180ms ease;
+}
+.moment-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: inset 0 0 0 1px rgb(166 94 11 / 0.35), 0 6px 18px rgb(20 19 17 / 0.08);
+}
+.moment-btn:active { transform: scale(0.97); }
+.moment-btn .dot { width: 6px; height: 6px; box-shadow: none; }
+
+/* ==========================================================================
+   BESIDE THE NOTCH — Live Ears Configurator (in the Day half)
+   ========================================================================== */
+.ears-lab {
+  max-width: calc(var(--wrap) + 2 * var(--gutter));
+  margin: 0 auto;
+  padding: clamp(84px, 10vw, 136px) var(--gutter) 0;
+}
+.ears-lab__stage {
+  background: var(--day-surface);
+  border-radius: var(--radius);
+  box-shadow: inset 0 0 0 1px var(--day-hair), 0 24px 64px rgb(20 19 17 / 0.06);
+  overflow: hidden;
+}
+.ears-lab__screen {
+  position: relative;
+  min-height: 184px;
+  padding: 0 24px 36px;
+  background:
+    radial-gradient(ellipse 52% 80% at 18% 100%, rgb(169 214 255 / 0.38), transparent 72%),
+    radial-gradient(ellipse 54% 80% at 84% 100%, rgb(255 212 148 / 0.42), transparent 72%),
+    linear-gradient(180deg, #edeae4 0%, #f7f5f0 100%);
+  border-bottom: 1px solid var(--day-hair);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.ears-lab__menubar {
+  width: 100%;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font: 600 12px/1 var(--text-font);
+  color: rgb(20 19 17 / 0.65);
+  padding: 0 6px;
+}
+.ears-lab__notch-wrap {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  --an-scale: 1.24;
+  z-index: 2;
+}
+.ears-lab__caption {
+  margin-top: auto;
+  padding-top: 78px;
+  font: 500 14px/1.4 var(--text-font);
+  color: var(--day-ink-2);
+  text-align: center;
+}
+.ears-lab__controls {
+  padding: clamp(22px, 3vw, 32px);
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px 28px;
+  align-items: start;
+}
+.ears-lab__auto {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--day-hair);
+}
+.ears-lab__auto-copy strong {
+  display: block;
+  font: 600 16px/1.25 var(--display);
+  color: var(--day-ink);
+}
+.ears-lab__auto-copy span {
+  font-size: 14px;
+  color: var(--day-ink-2);
+}
+.ears-lab__group-label {
+  display: block;
+  margin-bottom: 10px;
+  font: 600 12px/1 var(--text-font);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--day-ink-3);
+}
+.ears-lab__pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ear-pill {
+  height: 34px;
+  padding: 0 13px;
+  border: 0;
+  border-radius: 999px;
+  font: 500 13.5px/1 var(--text-font);
+  color: var(--day-ink-2);
+  background: var(--day-soft);
+  box-shadow: inset 0 0 0 1px var(--day-hair);
+  cursor: pointer;
+  transition: background-color 160ms ease, color 160ms ease, box-shadow 160ms ease;
+}
+.ear-pill:hover { color: var(--day-ink); background: #eae6de; }
+.ear-pill[aria-pressed="true"] {
+  color: #fff;
+  background: #141311;
+  box-shadow: none;
+}
+
+/* ==========================================================================
+   MORE IN THE NOTCH — Soft pastel bento strip for the remaining modules
+   ========================================================================== */
+.more-strip {
+  max-width: calc(var(--wrap) + 2 * var(--gutter));
+  margin: 0 auto;
+  padding: clamp(80px, 10vw, 128px) var(--gutter) clamp(88px, 11vw, 144px);
+}
+.more-strip__grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+.more-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 26px 26px 24px;
+  border-radius: 22px;
+  background: var(--card-tint, var(--field-stone));
+  box-shadow: inset 0 0 0 1px rgb(20 19 17 / 0.06);
+  transition: transform 240ms var(--ease-out), box-shadow 240ms ease;
+}
+.more-card:hover {
+  transform: translateY(-2px);
+  box-shadow: inset 0 0 0 1px rgb(20 19 17 / 0.12), 0 16px 36px rgb(20 19 17 / 0.06);
+}
+.more-card--cream { --card-tint: var(--field-cream); }
+.more-card--sky { --card-tint: var(--field-sky); }
+.more-card--sage { --card-tint: var(--field-sage); }
+.more-card--stone { --card-tint: var(--field-stone); }
+.more-card--rose { --card-tint: var(--field-rose); }
+.more-card__kicker {
+  font: 600 12px/1 var(--text-font);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--day-ink-3);
+}
+.more-card h3 {
+  margin-top: 8px;
+  font: 600 20px/1.2 var(--display);
+  letter-spacing: -0.02em;
+  color: var(--day-ink);
+}
+.more-card p {
+  margin-top: 8px;
+  font-size: 15px;
+  line-height: 1.48;
+  color: var(--day-ink-2);
+}
+.more-card__link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font: 600 13.5px/1 var(--text-font);
+  color: #8f4f07;
+  margin-top: 4px;
+}
+.more-card__link:hover { text-decoration: underline; text-underline-offset: 3px; }
+.more-strip__foot {
+  margin-top: 28px;
+  text-align: center;
+}
+
+/* ==========================================================================
+   NIGHT HALF ("Desván Nocturno") — Smooth architectural dusk transition
+   ========================================================================== */
+.band--night {
+  position: relative;
+  background: #000;
+  color: var(--text);
+  border-radius: 36px 36px 0 0;
+  margin-top: -28px;
+  box-shadow: 0 -24px 80px rgb(0 0 0 / 0.24);
+}
+.cell__more {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 12px;
+  font: 500 14px/1 var(--text-font);
+  color: var(--amber);
+}
+.cell__more:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+/* ==========================================================================
+   WHAT ALTILLO DOESN'T DO — Auditable trust block
+   ========================================================================== */
+.non-goals {
+  max-width: calc(var(--wrap) + 2 * var(--gutter));
+  margin: 0 auto;
+  padding: clamp(72px, 9vw, 120px) var(--gutter) 0;
+}
+.non-goals__box {
+  padding: clamp(32px, 4.5vw, 56px);
+  border-radius: var(--radius);
+  background: linear-gradient(180deg, #0f0f10 0%, #09090a 100%);
+  box-shadow: inset 0 0 0 1px var(--hair);
+}
+.non-goals__head { max-width: 620px; }
+.non-goals__head h2 {
+  margin-top: 12px;
+  font: 600 clamp(28px, 3.4vw, 44px)/1.08 var(--display);
+  letter-spacing: -0.03em;
+}
+.non-goals__grid {
+  margin-top: 32px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px 36px;
+}
+.non-goal {
+  padding-top: 18px;
+  border-top: 1px solid var(--hair);
+}
+.non-goal h3 {
+  font: 600 17px/1.3 var(--display);
+  letter-spacing: -0.015em;
+  color: var(--text);
+}
+.non-goal p {
+  margin-top: 6px;
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--text-2);
+}
+
+/* ==========================================================================
+   FAQ — Native details/summary accordion (works without JS too)
+   ========================================================================== */
+.faq {
+  max-width: calc(880px + 2 * var(--gutter));
+  margin: 0 auto;
+  padding: clamp(72px, 9vw, 120px) var(--gutter) 0;
+}
+.faq__list {
+  margin-top: 36px;
+  border-top: 1px solid var(--hair);
+}
+.faq__item {
+  border-bottom: 1px solid var(--hair);
+}
+.faq__item summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 20px 0;
+  font: 600 18px/1.35 var(--display);
+  letter-spacing: -0.015em;
+  color: var(--text);
+  cursor: pointer;
+}
+.faq__item summary::-webkit-details-marker { display: none; }
+.faq__item summary::after {
+  content: "+";
+  flex: none;
+  font: 400 22px/1 var(--text-font);
+  color: var(--text-2);
+  transition: transform 200ms var(--ease-out), color 200ms ease;
+}
+.faq__item[open] summary::after { transform: rotate(45deg); color: var(--amber); }
+.faq__item p {
+  padding: 0 0 22px;
+  max-width: 66ch;
+  font-size: 16px;
+  line-height: 1.55;
+  color: var(--text-2);
+}
+.faq__item a { color: var(--amber); text-decoration: underline; text-underline-offset: 3px; }
+
+/* Night-owl easter egg: smoothly turns the Day half nocturnal too */
+html.is-night .band--day {
+  background: #000;
+  color: #d2d2d7;
+}
+html.is-night .band--day .brand,
+html.is-night .band--day .step.is-active .step__title,
+html.is-night .band--day .ears-lab__auto-copy strong,
+html.is-night .band--day .more-card h3 { color: var(--text); }
+html.is-night .band--day .hero__bar-links,
+html.is-night .band--day .eyebrow,
+html.is-night .band--day .hero__sub,
+html.is-night .band--day .lede,
+html.is-night .band--day .step__body,
+html.is-night .band--day .more-card p { color: var(--text-2); }
+html.is-night .band--day .btn--ghost,
+html.is-night .band--day .moment-btn,
+html.is-night .band--day .ears-lab__stage,
+html.is-night .band--day .more-card {
+  background: #111113;
+  color: var(--text);
+  box-shadow: inset 0 0 0 1px var(--hair);
+}
+html.is-night .band--day .ears-lab__screen {
+  background: linear-gradient(180deg, #10121a 0%, #090a0f 100%);
+  border-bottom-color: var(--hair);
+}
+html.is-night .band--day .ears-lab__menubar,
+html.is-night .band--day .ears-lab__caption { color: var(--text-2); }
+html.is-night .band--day .ear-pill { background: #1a1a1d; color: var(--text-2); box-shadow: inset 0 0 0 1px var(--hair); }
+html.is-night .band--day .ear-pill[aria-pressed="true"] { background: var(--amber); color: #1d1205; }
+html.is-night .band--day .serif { color: #dfe6f7; }
+
+@media (max-width: 900px) {
+  .more-strip__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ears-lab__controls { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 700px) {
+  .more-strip__grid,
+  .non-goals__grid { grid-template-columns: minmax(0, 1fr); }
+  .band--night { border-radius: 24px 24px 0 0; }
+  .ears-lab__notch-wrap { --an-scale: 0.92; }
+  .ears-lab__screen { min-height: 160px; }
+  .ears-lab__caption { padding-top: 64px; font-size: 13px; }
+  .faq__item summary { font-size: 16px; }
 }
 
 /* Print: a clean white page with every section showing. */

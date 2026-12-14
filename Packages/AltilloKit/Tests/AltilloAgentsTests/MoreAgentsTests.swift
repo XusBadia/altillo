@@ -94,6 +94,72 @@ struct MoreAgentsParsingTests {
         #expect(!HookRunner.waitsForDecision(event: "Notification", agent: "gemini"))
     }
 
+    @Test func claudeInteractivePromptToolsHandleQuestionsAndPlans() throws {
+        let singleAsk: JSONValue = .object([
+            "tool_name": .string("AskUserQuestion"),
+            "tool_input": .object([
+                "questions": .array([
+                    .object([
+                        "question": .string("Which port?"),
+                        "header": .string("Port"),
+                        "multiSelect": .bool(false),
+                        "options": .array([
+                            .object(["label": .string("3000"), "description": .string("Dev server")]),
+                            .object(["label": .string("8080"), "description": .string("Alt port")]),
+                        ]),
+                    ]),
+                ]),
+            ]),
+        ])
+        let multiSelectAsk: JSONValue = .object([
+            "tool_name": .string("AskUserQuestion"),
+            "tool_input": .object([
+                "questions": .array([
+                    .object([
+                        "question": .string("Which modules?"),
+                        "multiSelect": .bool(true),
+                        "options": .array([
+                            .object(["label": .string("A")]),
+                            .object(["label": .string("B")]),
+                        ]),
+                    ]),
+                ]),
+            ]),
+        ])
+        let planPayload: JSONValue = .object([
+            "tool_name": .string("ExitPlanMode"),
+            "tool_input": .object(["plan": .string("Step 1: ship it")]),
+        ])
+        let bashPayload: JSONValue = .object(["tool_name": .string("Bash")])
+
+        #expect(HookRunner.waitsForDecision(event: "PermissionRequest", agent: "claude", payload: singleAsk))
+        #expect(!HookRunner.waitsForDecision(event: "PermissionRequest", agent: "claude", payload: multiSelectAsk))
+        #expect(HookRunner.waitsForDecision(event: "PermissionRequest", agent: "claude", payload: planPayload))
+        #expect(HookRunner.waitsForDecision(event: "PermissionRequest", agent: "claude", payload: bashPayload))
+
+        let out = try #require(HookDecisionOutput.output(agent: .claude, decision: .answer, payload: singleAsk,
+                                                         answers: ["Which port?": "3000"]))
+        let parsed = try #require(JSONValue.parse(out))
+        let decision = parsed["hookSpecificOutput"]?["decision"]
+        #expect(decision?["behavior"]?.string == "allow")
+        #expect(decision?["updatedInput"]?["answers"]?["Which port?"]?.string == "3000")
+        #expect(decision?["updatedInput"]?["questions"]?.array?.count == 1)
+
+        let now = Date()
+        let call = AgentToolCall(name: "AskUserQuestion",
+                                 input: .object(["questions": .array([.object(["question": .string("Which port?")])])]))
+        var expired = ToolDescriptions.permissionRequest(id: "p1", agent: .claude, call: call, suggestions: [],
+                                                         cwd: "/p", requestedAt: now, expiresAt: now)
+        expired.isExpired = true
+        let session = AgentStateMachine.apply(
+            AgentEvent(agent: .claude, sessionID: "s", kind: .permissionRequested(call, suggestions: []),
+                       name: "PermissionRequest", cwd: "/p"),
+            to: nil, at: now, permission: expired)
+        #expect(session.phase == .waitingAnswer)
+        #expect(session.pendingRequest == nil)
+        #expect(session.lastMessage == "Which port?")
+    }
+
     @Test func assistantMessagesKeepThePhase() {
         let now = Date()
         var session = AgentSession(agent: .cursor, sessionID: "s", cwd: "/p", phase: .working, startedAt: now,

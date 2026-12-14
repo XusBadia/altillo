@@ -1,9 +1,9 @@
 # Roadmap de Altillo
 
-Última actualización: 1 de noviembre de 2026.
+Última actualización: 14 de diciembre de 2026.
 
 Roadmap de producto para retomar y ampliar entre sesiones, sin fechas fijas.
-Reúne **61 iniciativas en nueve áreas**: prioridades cercanas, ampliaciones y
+Reúne **65 iniciativas en nueve áreas**: prioridades cercanas, ampliaciones y
 exploraciones. Una idea aquí no es un compromiso de implementarla. Buscamos
 entregas pequeñas y completas, alternando features, mejoras e idiomas.
 
@@ -144,17 +144,19 @@ El estado por defecto de las filas es **Pendiente**.
 | ID | Prioridad y tamaño | Iniciativa y primera entrega | Dependencia o criterio de cierre | Inspiración |
 | --- | --- | --- | --- | --- |
 | R04 | Alta · M | **ZIP desde Shelf.** Compartir o arrastrar varios archivos como un ZIP temporal. | Conservar originales; resolver nombres repetidos, cancelación y limpieza al acabar. | Dropover |
-| R10 | Media · M | **Convertir imágenes.** Generar copias PNG o JPEG listas para compartir y arrastrar. | Elegir formatos con soporte nativo comprobado; gestionar transparencia y orientación. | Dragin; Dropover |
+| R10 | Media · M | **Convertir imágenes.** Generar copias PNG, JPEG o HEIC listas para compartir y arrastrar (primera entrega fusionada con R19). | Elegir formatos con soporte nativo comprobado en ImageIO (sin WebP en macOS 27.2); gestionar transparencia y orientación. | Dragin; Dropover; Perch (Windows) |
 | R16 | Media · M | **Colecciones temporales.** Separar archivos de dos entregas o proyectos en grupos con nombre. | Aclarar qué caduca y qué se conserva; no cambiar de golpe la semántica temporal de Shelf. | Dragin |
 | R17 | Media · S | **Carpetas de destino favoritas.** Soltar una selección en Trabajo, Facturas o Entregas para copiarla allí. | Destinos elegidos por el usuario; copiar primero, mover solo con intención explícita. | Dropover |
 | R18 | Alta · M | **Renombrado por lotes.** Previsualizar prefijo, sufijo y numeración para una selección. | Deshacer y resolver colisiones; distinguir etiquetas del Shelf y nombres reales en disco. | Dropover |
-| R19 | Alta · M | **Imágenes listas para enviar.** Reducir dimensiones/peso y quitar metadatos de ubicación de una copia. | Mostrar resultado y tamaño antes de compartir; no prometer un peso exacto sin comprobarlo. | Dropover; Dragin |
+| R19 | Alta · M | **Imágenes listas para enviar.** Acción «Preparar para enviar» (fusiona la primera entrega de R10): reducir dimensiones/peso, quitar metadatos de ubicación y exportar JPEG/PNG/HEIC desde ImageIO. | Mostrar resultado y tamaño antes de compartir; no prometer un peso exacto sin comprobarlo. | Dropover; Dragin; Perch (Windows) |
 | R20 | Media · M | **Crear y combinar PDF.** Ordenar imágenes o PDFs seleccionados y generar un documento nuevo. | No editar originales; tratar PDFs protegidos o incompatibles con un error claro. | Dropover |
 | R21 | Media · M | **Acciones al arrastrar.** Mostrar dos o tres acciones pertinentes al tipo: ZIP, reducir imagen o ejecutar un Atajo con la selección. | Compartir y AirDrop ya existen; confirmar qué acciones pueden recibir el contenido sin guardarlo primero. | Dropover |
 | R22 | Media · M | **Paquetes de entrega.** Reunir archivos, una nota y una lista de enlaces en una carpeta o ZIP. | Depende de R04; el paquete debe poder abrirse sin Altillo y no subir nada a una nube por defecto. | Idea Altillo |
 | R23 | Media · S | **Enviar selección al Shelf.** Servicio o acción rápida de Finder para enviar archivos seleccionados mediante teclado. | Validar Services/App Intents; mantener drag-and-drop y file promises existentes. | Idea Altillo |
 | R24 | Media · S | **Caducidad por elemento.** Conservar un archivo hasta terminar la entrega o cambiar su caducidad desde el propio Shelf. | No confundir referencias con copias; que limpiar el Shelf nunca destruya el único original. | Auditoría local |
 | R25 | Media · M | **Recuperar archivos inaccesibles.** Explicar un disco desconectado o una referencia rota y permitir volver a localizarla. | Ya hay bookmarks y restauración; mejorar recuperación y UX, no rehacer persistencia. | Auditoría local |
+| R63 | Alta · S | **Capturas que suben solas al Shelf — Hecho (0.17.0).** Opción desactivada por defecto que detecta capturas nuevas (`NSMetadataQuery` con `kMDItemIsScreenCapture`) y las añade como referencia en el Shelf. | Sin permiso de grabación de pantalla (solo acceso a Escritorio/carpeta elegida); contemplar el retraso de la miniatura flotante de macOS. | Perch (Windows) |
+| R64 | Media · M | **Tapar datos sensibles en una captura.** Editor mínimo con barras opacas (nunca desenfoque reversible) que reutiliza el OCR de Vision para sugerir correos, tokens o claves y exporta copia sin metadatos. | Confirmación explícita del usuario en cada zona; no prometer detección exhaustiva de secretos; 100 % local. | Perch (Windows) |
 
 ### Portapapeles y texto
 
@@ -174,13 +176,15 @@ El estado por defecto de las filas es **Pendiente**.
 | --- | --- | --- | --- | --- |
 | R12 | Alta · M | **Agentes por proyecto.** Agrupar sesiones del mismo repositorio y filtrar un proyecto. | Ya hay proyecto y orden global por urgencia; mantener visible cualquier petición que requiera atención. | Auditoría local |
 | R32 | Explorar · L | **Contexto elegido para agentes.** Compartir una selección de archivos o clips con una sesión mediante un conector local. | Empezar con envío explícito; si se usa MCP, permisos y alcance por sesión, sin exponer todo el historial. | OneNotch; idea Altillo |
-| R33 | Alta · M | **Bandeja de peticiones pendientes.** Recorrer permisos y preguntas de distintas sesiones con teclado y contexto de proyecto. | Approve/deny/reply ya existen; no introducir aprobación masiva ni responder a sesiones equivocadas. | Auditoría local |
+| R33 | Alta · M | **Bandeja de peticiones pendientes y atajos globales — En curso (atajos globales ⌃⌥Y / ⌃⌥N en dos pasos publicados en 0.17.0).** Recorrer permisos y preguntas con teclado y añadir atajo global seguro (primera pulsación abre/enfoca con proyecto y comando; segunda pulsación ligada al ID decide). | Approve/deny/reply ya existen dentro del panel; dos ranuras en `GlobalHotKey` registradas solo con petición pendiente; sin aprobación a ciegas ni masiva. | Auditoría local; Perch (Windows) |
 | R34 | Media · M | **Resultados pendientes de revisar.** Reunir los trabajos terminados desde la última revisión y marcarlos como vistos. | Ya existe extracto final; añadir seguimiento de revisión y enlace a terminal, sin inventar resultados. | Auditoría local |
 | R35 | Media · M | **Registro de decisiones.** Consultar qué permiso se aceptó o rechazó, en qué proyecto y cuándo. | Retención local limitada y borrado; no almacenar prompts, secretos ni transcripciones completas por defecto. | Idea Altillo |
 | R36 | Media · M | **Salud de las integraciones.** Saber si un hook dejó de enviar eventos, si una terminal se cerró o si falta reinstalar una integración. | Separar sesión inactiva de conexión rota; reutilizar diagnósticos existentes sin mostrar secretos. | Auditoría local |
-| R37 | Media · M | **Tareas y builds en el notch.** Recibir inicio, progreso declarado y final de un build o test mediante CLI local. | Progreso solo cuando la herramienta lo envía; nada de estimar porcentajes ni leer terminales arbitrarias. | Idea Altillo |
+| R37 | Alta · M | **Tareas y builds en el notch.** Comando envoltorio `altillo run -- <cmd>` que envía inicio, duración y resultado por el socket local del hook, funcionando igual si Altillo está cerrado. | Conservar señales, salida y código de retorno; nada de estimar porcentajes ni leer terminales arbitrarias. | Idea Altillo; Perch (Windows) |
 | R38 | Explorar · L | **PRs y checks a un vistazo.** Ver checks y peticiones de revisión de repositorios elegidos, con enlace al PR. | Primero solo lectura; resolver autenticación, rate limits y actualización sin sondeo agresivo. | Idea Altillo |
 | R39 | Media · S | **Sesiones favoritas y notas de contexto.** Nombrar una sesión o añadir una nota breve para recordar qué estabas esperando. | No afirmar que Altillo puede reanudar cualquier agente; abrir la sesión disponible y mostrar límites. | Idea Altillo |
+| R62 | Alta · S-M | **Contestar preguntas y planes del agente desde el notch — Hecho (0.17.0).** Opciones numeradas (`1–4`) para `AskUserQuestion` (pregunta única, 2–4 opciones) devolviendo `updatedInput`, y **Aprobar / Rechazar plan** para `ExitPlanMode` en Claude Code. | Multi-pregunta/multi-selección y Codex siguen en terminal sin bloquear el hook. | Perch (Windows); auditoría local |
+| R65 | Media · M | **Servidores locales por proyecto («Luces encendidas»).** Mostrar bajo cada proyecto en Agentes los `localhost` en escucha (`:3000 · node`) vía `libproc`, con Abrir y Copiar URL. | Consultar solo con Agentes abierto y filtrar por proyectos conocidos; depende de R12; sin privilegios adicionales. | Perch (Windows) |
 
 ### Reuniones y foco
 
@@ -221,7 +225,7 @@ El estado por defecto de las filas es **Pendiente**.
 | R05 | Media · M | **Perfiles personales.** Guardar módulos y orejas con nombres como Trabajo, Personal o Crear. | Partir de presets existentes; cambiar manualmente primero. | Idea Altillo |
 | R06 | Media · S | **Compartir perfiles.** Exportar e importar un perfil con previsualización y deshacer. | Depende de R05; excluir cuentas, rutas, credenciales y contenido personal. | Idea Altillo |
 | R11 | Explorar · M | **Perfiles según Concentración.** Cambiar el perfil al activar trabajo o descanso. | Depende de R05; comprobar API pública o usar un Atajo explícito. Permitir anulación manual. | Seam; idea Altillo |
-| R15 | Alta · M | **Buscador global de Altillo.** Un atajo para encontrar un archivo, nota, clip, escena o sesión y abrirlo o copiarlo. | Empezar por dos módulos; sin indexar todo el disco ni ejecutar comandos arbitrarios. | Raycast; idea Altillo |
+| R15 | Media · M | **Buscador global de Altillo.** Un atajo para encontrar un archivo, nota, clip, escena o sesión dentro de Altillo y abrirlo o copiarlo. | Empezar por dos módulos; nunca indexar el disco ni apps (Spotlight/Raycast ya cubren eso). | Raycast; idea Altillo |
 | R57 | Media · M | **Modo presentación.** Activar manualmente una vista discreta que oculte títulos de eventos, correo y nombres de proyectos. | No prometer invisibilidad en todas las capturas; mantener una señal de qué está oculto. | Idea Altillo |
 | R58 | Media · M | **Centro de salud y datos.** Ver permisos/conexión por módulo y limpiar datos locales de una sección con alcance claro. | Reutilizar diagnósticos actuales; previsualizar qué se borra y conservar preferencias no seleccionadas. | Auditoría local |
 

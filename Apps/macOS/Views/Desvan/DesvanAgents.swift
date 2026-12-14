@@ -79,6 +79,7 @@ struct DesvanAgentsView: View {
         let hub = model.agentHub
         return DesvanAgentActions(
             decide: { hub.decide($0, $1) },
+            answer: { hub.answer($0, question: $1, label: $2) },
             reply: { hub.sendReply($1, to: $0) },
             letStop: { hub.letStop($0) },
             focus: { hub.focus($0) },
@@ -92,6 +93,8 @@ struct DesvanAgentsView: View {
 @MainActor
 struct DesvanAgentActions {
     var decide: (String, AgentDecision) -> Void = { _, _ in }
+    /// Picks one option for a structured `AskUserQuestion` prompt (R62).
+    var answer: (String, String, String) -> Void = { _, _, _ in }
     /// Sends a reply typed in the notch, and says whether it went.
     var reply: (AgentSession, String) -> AgentHub.ReplyOutcome = { _, _ in .unavailable }
     /// "No, stop": lets the held stop hook go, so the agent stops now.
@@ -330,11 +333,44 @@ private struct DesvanAgentCard: View {
     @ViewBuilder
     private func buttons(expired: Bool) -> some View {
         HStack(spacing: 6) {
-            if canAnswer, !expired, let request {
+            if canAnswer, !expired, let request, let prompt = request.prompt, !prompt.options.isEmpty {
+                VStack(alignment: .leading, spacing: 6) {
+                    ForEach(Array(prompt.options.enumerated()), id: \.element.id) { index, option in
+                        Button {
+                            actions.answer(request.id, prompt.question, option.label)
+                        } label: {
+                            HStack(spacing: 6) {
+                                Text("\(index + 1)")
+                                    .font(Desvan.Typeface.rounded(11, weight: .bold))
+                                    .foregroundStyle(Desvan.Palette.paperSecondary)
+                                    .frame(width: 16)
+                                Text(verbatim: option.label)
+                                    .font(Desvan.Typeface.rounded(12.5, weight: .semibold))
+                                    .lineLimit(1)
+                                Spacer(minLength: 4)
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        .buttonStyle(DesvanButtonStyle(kind: index == 0 ? .primary : .ghost, height: 28))
+                        .keyboardShortcut(KeyEquivalent(Character("\(index + 1)")), modifiers: [])
+                        .help(option.description ?? option.label)
+                    }
+                    HStack(spacing: 6) {
+                        focusHostButton(prominent: false)
+                        Spacer(minLength: 4)
+                        Button { actions.decide(request.id, .deny) } label: {
+                            Text("Dismiss").font(Desvan.Typeface.rounded(12.5, weight: .semibold))
+                        }
+                        .buttonStyle(DesvanButtonStyle(kind: .quiet, height: 24))
+                        .keyboardShortcut(".", modifiers: .command)
+                    }
+                }
+            } else if canAnswer, !expired, let request {
                 focusHostButton(prominent: false)
                 Spacer(minLength: 4)
                 Button { actions.decide(request.id, .deny) } label: {
-                    Text("Deny").font(Desvan.Typeface.rounded(13, weight: .semibold))
+                    Text(request.prompt?.isPlanExit == true ? "Reject plan" : "Deny")
+                        .font(Desvan.Typeface.rounded(13, weight: .semibold))
                 }
                 .buttonStyle(DesvanButtonStyle(kind: .ghost, height: 28))
                 .keyboardShortcut(".", modifiers: .command)
@@ -357,7 +393,8 @@ private struct DesvanAgentCard: View {
                     DesvanHoldToAllow { actions.decide(request.id, .allow) }
                 } else {
                     Button { actions.decide(request.id, .allow) } label: {
-                        Text("Allow").font(Desvan.Typeface.rounded(13, weight: .semibold))
+                        Text(request.prompt?.isPlanExit == true ? "Approve plan" : "Allow")
+                            .font(Desvan.Typeface.rounded(13, weight: .semibold))
                     }
                     .buttonStyle(DesvanButtonStyle(kind: .primary, height: 28))
                     .keyboardShortcut(.defaultAction)

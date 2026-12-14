@@ -18,6 +18,8 @@ public enum WireDecision: String, Codable, Sendable, CaseIterable {
     case allow, allowForSession, deny, none
     /// Only for a hook waiting for a reply: carry on with `HookReply.text`. Never an approval.
     case reply
+    /// Structured answer for `AskUserQuestion` via `updatedInput` (R62).
+    case answer
 
     public init(_ decision: AgentDecision) {
         switch decision {
@@ -111,13 +113,16 @@ public struct HookEnvelope: Codable, Sendable, Hashable {
 public struct HookReply: Codable, Sendable, Hashable {
     public var requestID: String
     public var decision: WireDecision
-    /// The user's reply, with `decision == .reply`.
+    /// The user's reply, with `decision == .reply`, or optional rejection feedback with `.deny`.
     public var text: String?
+    /// Question-to-label answers for `AskUserQuestion`, with `decision == .answer`.
+    public var answers: [String: String]?
 
-    public init(requestID: String, decision: WireDecision, text: String? = nil) {
+    public init(requestID: String, decision: WireDecision, text: String? = nil, answers: [String: String]? = nil) {
         self.requestID = requestID
         self.decision = decision
         self.text = text
+        self.answers = answers
     }
 }
 

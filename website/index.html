@@ -79,6 +79,8 @@
 
 <main id="top">
 
+<div class="band band--day">
+
 <!-- ============================================================ HERO ===== -->
 <section class="hero" id="hero" aria-labelledby="hero-title">
   <div class="hero__pin">
@@ -187,6 +189,14 @@
     <p class="lede reveal">Even closed, the notch tells you what matters. Hover it, drop a file on it, press play. Nothing real happens — except the music.</p>
   </div>
 
+  <div class="try__moments" role="group" aria-label="Quick moments">
+    <span class="try__moments-label">Try a moment:</span>
+    <button type="button" class="moment-btn" data-moment="agents"><i class="dot"></i>Claude knocks</button>
+    <button type="button" class="moment-btn" data-moment="music">Play a song</button>
+    <button type="button" class="moment-btn" data-moment="usage">Check AI limits</button>
+    <button type="button" class="moment-btn" data-moment="shelf">Open the shelf</button>
+  </div>
+
   <div class="try__chips" role="group" aria-label="Show a module">
     <button type="button" aria-controls="demo" data-show="shelf">Shelf</button>
     <button type="button" aria-controls="demo" data-show="ask">Ask</button>
@@ -267,6 +277,140 @@
   </div>
 </section>
 
+<!-- ============================================= BESIDE THE NOTCH ======== -->
+<section class="ears-lab" id="ears" aria-labelledby="ears-title">
+  <div class="feature__head">
+    <p class="eyebrow">Beside the notch</p>
+    <h2 id="ears-title" class="lines"><span class="ln">Useful even</span> <span class="ln">when <em class="serif">closed.</em></span></h2>
+    <p class="lede reveal">Each side grows just enough for what matters right now. Pick your own pair, or let “What matters now” swap them automatically.</p>
+  </div>
+
+  <div class="ears-lab__stage reveal">
+    <div class="ears-lab__screen">
+      <div class="ears-lab__menubar" aria-hidden="true">
+        <span> &nbsp; Finder &nbsp; File &nbsp; Edit &nbsp; View</span>
+        <span>Wi-Fi &nbsp; 94% &nbsp; 14:48</span>
+      </div>
+      <div class="ears-lab__notch-wrap" aria-live="polite">
+        <div class="an an-notch an-notch--fit">
+          <span class="an-fear an-fear--l" id="ears-left"></span>
+          <span class="an-fear an-fear--r" id="ears-right"></span>
+        </div>
+      </div>
+      <p class="ears-lab__caption" id="ears-caption">A meeting is coming up — Altillo surfaces it beside what's playing.</p>
+    </div>
+
+    <div class="ears-lab__controls">
+      <div class="ears-lab__auto">
+        <div class="ears-lab__auto-copy">
+          <strong>What matters now</strong>
+          <span>Preview how Altillo adapts automatically to your day.</span>
+        </div>
+        <div class="ears-lab__pills" role="group" aria-label="Automatic presets">
+          <button type="button" class="ear-pill" data-ear-preset="meeting" aria-pressed="true">Meeting soon</button>
+          <button type="button" class="ear-pill" data-ear-preset="agent" aria-pressed="false">Agent knocking</button>
+          <button type="button" class="ear-pill" data-ear-preset="focus" aria-pressed="false">Focus session</button>
+        </div>
+      </div>
+
+      <div>
+        <span class="ears-lab__group-label">Left ear</span>
+        <div class="ears-lab__pills" role="group" aria-label="Left ear">
+          <button type="button" class="ear-pill" data-ear-left="calendar" aria-pressed="true">Calendar</button>
+          <button type="button" class="ear-pill" data-ear-left="agents" aria-pressed="false">Agents</button>
+          <button type="button" class="ear-pill" data-ear-left="usage" aria-pressed="false">AI usage</button>
+          <button type="button" class="ear-pill" data-ear-left="timer" aria-pressed="false">Timer</button>
+          <button type="button" class="ear-pill" data-ear-left="none" aria-pressed="false">Empty</button>
+        </div>
+      </div>
+
+      <div>
+        <span class="ears-lab__group-label">Right ear</span>
+        <div class="ears-lab__pills" role="group" aria-label="Right ear">
+          <button type="button" class="ear-pill" data-ear-right="music" aria-pressed="true">Now playing</button>
+          <button type="button" class="ear-pill" data-ear-right="shelf" aria-pressed="false">Shelf</button>
+          <button type="button" class="ear-pill" data-ear-right="usage" aria-pressed="false">AI usage</button>
+          <button type="button" class="ear-pill" data-ear-right="timer" aria-pressed="false">Timer</button>
+          <button type="button" class="ear-pill" data-ear-right="none" aria-pressed="false">Empty</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- =============================================== MORE IN THE NOTCH ===== -->
+<section class="more-strip" aria-labelledby="more-title">
+  <div class="feature__head">
+    <p class="eyebrow">More up there</p>
+    <h2 id="more-title" class="lines"><span class="ln">Quiet tools,</span> <span class="ln">when you need them.</span></h2>
+    <p class="lede reveal">Turn on only the modules you use. Everything stays out of sight until you hover or summon it.</p>
+  </div>
+
+  <div class="more-strip__grid">
+    <article class="more-card more-card--cream">
+      <div>
+        <span class="more-card__kicker">Home Assistant · Beta</span>
+        <h3>Home</h3>
+        <p>Switch lights, dim bulbs, open blinds, run scenes, and see a live camera snapshot when the doorbell rings.</p>
+      </div>
+      <a class="more-card__link" href="/features/home/">Explore Home ›</a>
+    </article>
+
+    <article class="more-card more-card--sky">
+      <div>
+        <span class="more-card__kicker">Apple Mail · Opt-in</span>
+        <h3>Mail &amp; sign-in codes</h3>
+        <p>One-time codes and magic links surface in the notch and vanish from memory after five minutes.</p>
+      </div>
+      <a class="more-card__link" href="/features/mail/">Explore Mail ›</a>
+    </article>
+
+    <article class="more-card more-card--sage">
+      <div>
+        <span class="more-card__kicker">Focus</span>
+        <h3>Timers &amp; Pomodoro</h3>
+        <p>Run named timers or a persistent Pomodoro cycle with a quiet countdown beside the notch.</p>
+      </div>
+      <a class="more-card__link" href="/features/">All 16 features ›</a>
+    </article>
+
+    <article class="more-card more-card--stone">
+      <div>
+        <span class="more-card__kicker">On-device OCR</span>
+        <h3>Clipboard history</h3>
+        <p>Search copied text, images and file references with local image text recognition and pinned items.</p>
+      </div>
+      <a class="more-card__link" href="/features/">All 16 features ›</a>
+    </article>
+
+    <article class="more-card more-card--rose">
+      <div>
+        <span class="more-card__kicker">Utilities</span>
+        <h3>Keep Awake &amp; Reminders</h3>
+        <p>Keep your Mac awake for 30 min, 1 h or 2 h, and check off today’s Apple Reminders from the top.</p>
+      </div>
+      <a class="more-card__link" href="/features/">All 16 features ›</a>
+    </article>
+
+    <article class="more-card more-card--cream">
+      <div>
+        <span class="more-card__kicker">Automation</span>
+        <h3>Notes &amp; Shortcuts</h3>
+        <p>Jot a quick note you can drag into any app, and trigger your favourite Apple Shortcuts in one click.</p>
+      </div>
+      <a class="more-card__link" href="/features/">All 16 features ›</a>
+    </article>
+  </div>
+
+  <div class="more-strip__foot">
+    <a class="btn btn--ghost" href="/features/">Browse all 16 features <span class="chev" aria-hidden="true">›</span></a>
+  </div>
+</section>
+
+</div><!-- /.band--day -->
+
+<div class="band band--night">
+
 <!-- ======================================================= BENTO ========= -->
 <section class="bento-wrap" aria-labelledby="bento-title">
   <div class="feature__head">
@@ -335,6 +479,7 @@
       <div class="cell__text">
         <h3>AI usage</h3>
         <p>Claude, Codex, Cursor, Gemini, Copilot and four more. Your API quota and when it refills — at a glance.</p>
+        <a class="cell__more" href="/features/ai-usage/">How AI usage works ›</a>
       </div>
     </article>
 
@@ -385,6 +530,7 @@
       <div class="cell__text">
         <h3>Shelf</h3>
         <p>Drop a file on the notch. Pick it up in another window.</p>
+        <a class="cell__more" href="/features/shelf/">Explore Shelf ›</a>
       </div>
     </article>
 
@@ -543,6 +689,7 @@
       <div class="cell__text">
         <h3>Live agents</h3>
         <p>“Claude Code wants to run <code>git push</code>.” Approve or deny from the notch without leaving what you're doing.</p>
+        <a class="cell__more" href="/features/agents/">See supported agents &amp; hooks ›</a>
       </div>
     </article>
 
@@ -622,6 +769,7 @@
         <h3>Drawer</h3>
         <p>Tuck away the menu bar icons you don't need to see.</p>
         <p class="cell__fine">Hides icons on macOS 27 with Accessibility access. On macOS 26, it lists icons and opens their menus without hiding them.</p>
+        <a class="cell__more" href="/features/drawer/">How Drawer works ›</a>
       </div>
     </article>
 
@@ -641,6 +789,64 @@
   <div class="principle">
     <h3>Yours to shape</h3>
     <p>Choose which modules appear and in what order.</p>
+  </div>
+</section>
+
+<!-- ================================================ WHAT IT DOESN'T DO === -->
+<section class="non-goals" aria-labelledby="nongoals-title">
+  <div class="non-goals__box reveal">
+    <div class="non-goals__head">
+      <p class="eyebrow">By design</p>
+      <h2 id="nongoals-title">What Altillo doesn’t do.</h2>
+    </div>
+    <div class="non-goals__grid">
+      <div class="non-goal">
+        <h3>No Altillo servers or telemetry</h3>
+        <p>There is no account to create, no analytics SDK, and no cloud relay. Usage checks talk directly from your Mac to each provider.</p>
+      </div>
+      <div class="non-goal">
+        <h3>Never approves an agent for you</h3>
+        <p>Altillo never auto-approves commands or batches approvals. If Altillo is closed, your agents keep asking in the terminal as usual.</p>
+      </div>
+      <div class="non-goal">
+        <h3>No decorative system dashboards</h3>
+        <p>No permanent CPU/RAM gauges or noisy widget walls competing for your attention. The notch speaks only when something matters.</p>
+      </div>
+      <div class="non-goal">
+        <h3>No subscriptions or hidden paywalls</h3>
+        <p>MIT open source, signed and notarized, with Sparkle updates. Read the code, build it yourself, or download the release for free.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ FAQ ====== -->
+<section class="faq" id="faq" aria-labelledby="faq-title">
+  <div class="feature__head">
+    <p class="eyebrow">FAQ</p>
+    <h2 id="faq-title" class="lines"><span class="ln">Common</span> <span class="ln">questions.</span></h2>
+  </div>
+  <div class="faq__list">
+    <details class="faq__item">
+      <summary>Which macOS versions and displays are supported?</summary>
+      <p>Altillo requires macOS 26 or later. It works on MacBooks with a physical notch and on external displays or Macs without a notch, where it anchors neatly at the top centre of the screen.</p>
+    </details>
+    <details class="faq__item">
+      <summary>Which AI coding agents work with Live Agents?</summary>
+      <p>Altillo follows Claude Code, Codex, Gemini CLI, Copilot CLI, Cursor and OpenCode. You can approve, deny or reply directly from the notch when the CLI’s hooks or local API support it. <a href="/features/agents/">Read the full agent guide</a>.</p>
+    </details>
+    <details class="faq__item">
+      <summary>Is it really free and open source?</summary>
+      <p>Yes — licensed under MIT. Releases are signed with a Developer ID certificate, notarized by Apple, and update automatically via Sparkle. If you want to support our work, try our other app, <a href="#aurio">Aurio</a>.</p>
+    </details>
+    <details class="faq__item">
+      <summary>How does Altillo handle my credentials and files?</summary>
+      <p>Everything stays on your Mac. The Shelf keeps references to files instead of uploading copies, and AI usage credentials stay in your Mac’s Keychain or each tool’s local config. <a href="/privacy/">Read the full privacy contract</a>.</p>
+    </details>
+    <details class="faq__item">
+      <summary>What is the difference between Drawer on macOS 26 and macOS 27?</summary>
+      <p>On macOS 27 with Accessibility permission, Drawer hides selected menu bar icons completely and hosts them inside Altillo. On macOS 26, it lists those icons and opens their menus without hiding them from the system bar. <a href="/features/drawer/">See Drawer details</a>.</p>
+    </details>
   </div>
 </section>
 
@@ -702,12 +908,17 @@
   </div>
 </section>
 
+</div><!-- /.band--night -->
+
 </main>
 
 <footer class="footer" id="footer">
   <div class="footer__inner">
     <span>© 2026 Altillo</span>
     <nav aria-label="Footer">
+      <a href="/features/">All features</a>
+      <a href="/features/agents/">Agents</a>
+      <a href="/features/ai-usage/">AI usage</a>
       <a href="https://github.com/XusBadia/altillo/issues/new?template=bug_report.yml">Support</a>
       <a href="/privacy/">Privacy</a>
       <a href="/notchnook-alternative/">NotchNook alternative</a>

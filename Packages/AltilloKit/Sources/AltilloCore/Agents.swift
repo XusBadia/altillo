@@ -91,6 +91,33 @@ public struct AgentHost: Hashable, Codable, Sendable {
     public var canFocus: Bool { appBundleID != nil || pid != nil }
 }
 
+/// A structured question or plan confirmation an agent asks via `PermissionRequest` (R62).
+public struct AgentQuestionPrompt: Hashable, Codable, Sendable {
+    public struct Option: Identifiable, Hashable, Codable, Sendable {
+        public var id: String { label }
+        public var label: String
+        public var description: String?
+
+        public init(label: String, description: String? = nil) {
+            self.label = label
+            self.description = description
+        }
+    }
+
+    public var question: String
+    public var header: String?
+    public var options: [Option]
+    /// True for `ExitPlanMode`: the user approves or rejects the agent's proposed plan.
+    public var isPlanExit: Bool
+
+    public init(question: String, header: String? = nil, options: [Option] = [], isPlanExit: Bool = false) {
+        self.question = question
+        self.header = header
+        self.options = options
+        self.isPlanExit = isPlanExit
+    }
+}
+
 /// A permission an agent is waiting for.
 public struct AgentPermissionRequest: Identifiable, Hashable, Codable, Sendable {
     /// Unique per request (the hook waits on it).
@@ -105,6 +132,8 @@ public struct AgentPermissionRequest: Identifiable, Hashable, Codable, Sendable 
     public var isDangerous: Bool
     /// The agent offered "don't ask again for this session" (Claude's permission suggestions).
     public var canAllowForSession: Bool
+    /// Structured options (`AskUserQuestion`) or plan confirmation (`ExitPlanMode`), when applicable.
+    public var prompt: AgentQuestionPrompt?
     public var requestedAt: Date
     /// When the hook gives up and the agent falls back to asking in the terminal.
     public var expiresAt: Date?
@@ -115,13 +144,15 @@ public struct AgentPermissionRequest: Identifiable, Hashable, Codable, Sendable 
     public var failure: String?
 
     public init(id: String, toolName: String, summary: String, detail: String? = nil, isDangerous: Bool = false,
-                canAllowForSession: Bool = false, requestedAt: Date, expiresAt: Date? = nil, isExpired: Bool = false) {
+                canAllowForSession: Bool = false, prompt: AgentQuestionPrompt? = nil, requestedAt: Date,
+                expiresAt: Date? = nil, isExpired: Bool = false) {
         self.id = id
         self.toolName = toolName
         self.summary = summary
         self.detail = detail
         self.isDangerous = isDangerous
         self.canAllowForSession = canAllowForSession
+        self.prompt = prompt
         self.requestedAt = requestedAt
         self.expiresAt = expiresAt
         self.isExpired = isExpired

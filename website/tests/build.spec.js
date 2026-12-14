@@ -152,7 +152,23 @@ test.describe("build output", () => {
   test("the sitemap lists every page, and each one resolves", async ({ request }) => {
     const xml = readFileSync(join(dist, "sitemap.xml"), "utf8");
     const locs = [...xml.matchAll(/<loc>https:\/\/altillo\.app(\/[^<]*)<\/loc>/g)].map((m) => m[1]);
-    expect(locs.sort()).toEqual(["/", "/ca/", "/ca/privadesa/", "/es/", "/es/alternativa-notchnook/", "/es/privacidad/", "/notchnook-alternative/", "/privacy/"]);
+    expect(locs.sort()).toEqual([
+      "/",
+      "/ca/",
+      "/ca/privadesa/",
+      "/es/",
+      "/es/alternativa-notchnook/",
+      "/es/privacidad/",
+      "/features/",
+      "/features/agents/",
+      "/features/ai-usage/",
+      "/features/drawer/",
+      "/features/home/",
+      "/features/mail/",
+      "/features/shelf/",
+      "/notchnook-alternative/",
+      "/privacy/",
+    ]);
     for (const p of locs) expect((await request.get(p)).status(), p).toBe(200);
     // Every hreflang alternate in the sitemap is itself a listed page.
     for (const m of xml.matchAll(/hreflang="[\w-]+" href="https:\/\/altillo\.app(\/[^"]*)"/g)) expect(locs).toContain(m[1]);

@@ -66,8 +66,20 @@ public enum HookRunner {
     /// there would stall the agent; Gemini's and Cursor's hooks can't answer a prompt at all.)
     public static let answerableAgents: Set<String> = ["claude", "codex"]
 
-    public static func waitsForDecision(event: String, agent: String = "claude") -> Bool {
-        answerableAgents.contains(agent) && HookPayloadParser.normalized(event) == "permissionrequest"
+    /// Claude Code tools whose PermissionRequest requires structured `updatedInput` (answers) rather than a bare
+    /// `allow`/`deny`. Single-question single-select `AskUserQuestion` (2–4 options) and `ExitPlanMode` are answered
+    /// directly in the notch (R62); multi-question or multi-select prompts still fall back to the terminal immediately.
+    public static let interactivePromptTools: Set<String> = ["AskUserQuestion", "ExitPlanMode"]
+
+    public static func waitsForDecision(event: String, agent: String = "claude", payload: JSONValue = .null) -> Bool {
+        guard answerableAgents.contains(agent),
+              HookPayloadParser.normalized(event) == "permissionrequest" else { return false }
+        if agent == "claude", let tool = payload["tool_name"].nonEmptyString,
+           tool == "AskUserQuestion" {
+            let call = AgentToolCall(name: tool, input: payload["tool_input"] ?? .null)
+            return ToolDescriptions.questionPrompt(in: call) != nil
+        }
+        return true
     }
 
     /// The agent that really sent the payload. Cursor's CLI also runs the hooks in Claude Code's settings.json, with
@@ -115,7 +127,7 @@ public enum HookRunner {
         let chain = ancestors()
         let agent = effectiveAgent(installedFor: invocation.agent, payload: payload, chain: chain)
         let rerouted = agent != invocation.agent
-        let waitsDecision = !rerouted && waitsForDecision(event: invocation.event, agent: agent)
+        let waitsDecision = !rerouted && waitsForDecision(event: invocation.event, agent: agent, payload: payload)
         let waitsReply = !rerouted && !waitsDecision && invocation.replyWait != nil
             && HookReplyOutput.isStopEvent(invocation.event, agent: AgentKind(rawValue: agent))
             && underContinuationCap(agent: agent, payload: payload)
@@ -152,6 +164,6 @@ public enum HookRunner {
             return HookReplyOutput.output(agent: AgentKind(rawValue: agent), text: reply.text)
         }
         return HookDecisionOutput.output(agent: AgentKind(rawValue: agent), decision: reply.decision,
-                                         payload: payload)
+                                         payload: payload, answers: reply.answers, text: reply.text)
     }
 }

@@ -79,6 +79,11 @@ final class AltilloSettings {
         didSet { defaults.set(showHintOnEmptyShelf, forKey: Key.showHintOnEmptyShelf) }
     }
 
+    /// Automatically add newly saved macOS screenshots as references on the shelf (R63, opt-in).
+    var autoAddScreenshotsToShelf: Bool {
+        didSet { defaults.set(autoAddScreenshotsToShelf, forKey: Key.autoAddScreenshotsToShelf) }
+    }
+
     /// How long items stay in the shelf before Altillo clears them.
     var shelfExpiry: ShelfExpiry {
         didSet { defaults.set(shelfExpiry.rawValue, forKey: Key.shelfExpiry) }
@@ -342,6 +347,7 @@ final class AltilloSettings {
         static let opensOnHover = "opensOnHover"
         static let launchAtLogin = "launchAtLogin"
         static let showHintOnEmptyShelf = "showHintOnEmptyShelf"
+        static let autoAddScreenshotsToShelf = "autoAddScreenshotsToShelf"
         static let shelfExpiry = "shelfExpiry"
         static let knownModules = "knownModules"
         static let hapticsEnabled = "hapticsEnabled"
@@ -412,6 +418,7 @@ final class AltilloSettings {
         // The system is the source of truth: the user may have changed it in System Settings.
         launchAtLogin = loginItem.isManaged ? loginItem.isRegistered() : rememberedLogin
         showHintOnEmptyShelf = defaults.object(forKey: Key.showHintOnEmptyShelf) as? Bool ?? true
+        autoAddScreenshotsToShelf = defaults.object(forKey: Key.autoAddScreenshotsToShelf) as? Bool ?? false
         shelfExpiry = (defaults.string(forKey: Key.shelfExpiry).flatMap(ShelfExpiry.init)) ?? .never
         hapticsEnabled = defaults.object(forKey: Key.hapticsEnabled) as? Bool ?? true
         assistantHotKey = defaults.string(forKey: Key.assistantHotKey).flatMap(AssistantHotKey.init) ?? .controlOptionA
