@@ -521,9 +521,17 @@ function mountEarsLab() {
     },
   };
 
+  const notchWrap = $(".ears-lab__notch-wrap", root);
   let state = { left: "calendar", right: "music", preset: "meeting" };
 
-  function render() {
+  function popNotch() {
+    if (!notchWrap || reduce) return;
+    notchWrap.classList.remove("is-pop");
+    void notchWrap.offsetWidth;
+    notchWrap.classList.add("is-pop");
+  }
+
+  function render(animate = false) {
     const lHtml = SNIPPETS[state.left] || "";
     const rHtml = SNIPPETS[state.right] || "";
     leftSlot.innerHTML = lHtml ? `<span class="an-fear__in">${lHtml}</span>` : "";
@@ -534,9 +542,25 @@ function mountEarsLab() {
     $$("[data-ear-left]", root).forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.earLeft === state.left)));
     $$("[data-ear-right]", root).forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.earRight === state.right)));
     $$("[data-ear-preset]", root).forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.earPreset === state.preset)));
+    if (animate) popNotch();
   }
 
+  const leftCycle = ["calendar", "agents", "usage", "timer", "none"];
+  const rightCycle = ["music", "shelf", "usage", "timer", "none"];
+
   root.addEventListener("click", (e) => {
+    if (e.target.closest("#ears-left")) {
+      const next = leftCycle[(leftCycle.indexOf(state.left) + 1) % leftCycle.length];
+      state = { ...state, left: next, preset: "" };
+      render(true);
+      return;
+    }
+    if (e.target.closest("#ears-right")) {
+      const next = rightCycle[(rightCycle.indexOf(state.right) + 1) % rightCycle.length];
+      state = { ...state, right: next, preset: "" };
+      render(true);
+      return;
+    }
     const presetBtn = e.target.closest("[data-ear-preset]");
     if (presetBtn) {
       const key = presetBtn.dataset.earPreset;
@@ -544,25 +568,25 @@ function mountEarsLab() {
       if (!p) return;
       state = { left: p.left, right: p.right, preset: key };
       if (caption) caption.textContent = p.text;
-      render();
+      render(true);
       return;
     }
     const leftBtn = e.target.closest("[data-ear-left]");
     if (leftBtn) {
       state = { ...state, left: leftBtn.dataset.earLeft, preset: "" };
       if (caption) caption.textContent = tr("Custom layout — each side grows to fit what it says.", "Combinación propia — cada lado crece lo justo para lo que dice.", "Combinació pròpia — cada costat creix el just per al que diu.");
-      render();
+      render(true);
       return;
     }
     const rightBtn = e.target.closest("[data-ear-right]");
     if (rightBtn) {
       state = { ...state, right: rightBtn.dataset.earRight, preset: "" };
       if (caption) caption.textContent = tr("Custom layout — each side grows to fit what it says.", "Combinación propia — cada lado crece lo justo para lo que dice.", "Combinació pròpia — cada costat creix el just per al que diu.");
-      render();
+      render(true);
     }
   });
 
-  render();
+  render(false);
 }
 mountEarsLab();
 
