@@ -589,3 +589,188 @@ document.addEventListener("click", (e) => {
     copyBtn._t = setTimeout(() => { copyBtn.textContent = original; }, 1800);
   }
 });
+
+/* ==========================================================================
+   Interactive "Everything up there" Bento — Every card responds on click
+   ========================================================================== */
+function mountBentoInteractions() {
+  const bento = $(".bento");
+  if (!bento) return;
+
+  // 1. AI Usage: clicking Refresh spins and replays the bar + counter fill.
+  const refreshBtn = $(".an-accessory__refresh", bento);
+  const usageNotch = refreshBtn?.closest("[data-fill]");
+  refreshBtn?.addEventListener("click", () => {
+    refreshBtn.classList.remove("is-spinning");
+    void refreshBtn.offsetWidth;
+    refreshBtn.classList.add("is-spinning");
+    if (usageNotch && !reduce) {
+      $$(".an-bar[data-v]", usageNotch).forEach((b) => b.style.setProperty("--v", 0));
+      requestAnimationFrame(() => requestAnimationFrame(() => fill(usageNotch)));
+    }
+  });
+
+  // 2. Shelf: clicking any file tile selects it with the warm amber pool.
+  bento.addEventListener("click", (e) => {
+    const tile = e.target.closest(".an-shelf__row .an-tile");
+    if (!tile) return;
+    const row = tile.closest(".an-shelf__row");
+    $$(".an-tile", row).forEach((t) => {
+      t.classList.remove("is-selected");
+      t.querySelector(".an-tile__pool")?.remove();
+    });
+    tile.classList.add("is-selected");
+    const thing = tile.querySelector(".an-tile__thing");
+    if (thing) {
+      const pool = document.createElement("span");
+      pool.className = "an-tile__pool";
+      thing.append(pool);
+    }
+  });
+
+  // 3. Calendar: Join button + clickable event rows.
+  const calJoin = $(".mini-cal .an-btn--primary", bento);
+  calJoin?.addEventListener("click", () => {
+    const joined = calJoin.dataset.joined === "1";
+    calJoin.dataset.joined = joined ? "0" : "1";
+    if (!calJoin.dataset.orig) calJoin.dataset.orig = calJoin.textContent.trim();
+    calJoin.textContent = joined ? calJoin.dataset.orig : tr("Joined ✓", "Dentro ✓", "Dins ✓");
+  });
+  bento.addEventListener("click", (e) => {
+    const row = e.target.closest(".mini-cal .an-event-row");
+    if (!row) return;
+    $$(".mini-cal .an-event-row", bento).forEach((r) => r.classList.toggle("is-active", r === row));
+  });
+
+  // 4. Now Playing: Play/Pause + Prev/Next track cycling + progress tick.
+  const player = $(".mini-player .an-player", bento);
+  if (player) {
+    const tracks = [
+      { title: "Azotea", by: "Estudio Altillo", pos: 34 },
+      { title: "Luz de tarde", by: "Estudio Altillo", pos: 58 },
+      { title: "Último tranvía", by: "Estudio Altillo", pos: 19 },
+    ];
+    let idx = 0;
+    let playing = true;
+    let pos = tracks[0].pos;
+    player.classList.add("is-playing");
+    const titleEl = $(".an-player__title", player);
+    const byEl = $(".an-player__by span", player);
+    const groove = $(".an-groove", player);
+    const playBtn = $(".an-controls .an-btn--primary", player);
+    const prevBtn = $(".an-i--prev", player)?.closest(".an-btn");
+    const nextBtn = $(".an-i--next", player)?.closest(".an-btn");
+
+    const paintTrack = () => {
+      if (titleEl) titleEl.textContent = tracks[idx].title;
+      if (byEl) byEl.textContent = tracks[idx].by;
+      pos = tracks[idx].pos;
+      groove?.style.setProperty("--v", String(pos));
+    };
+
+    playBtn?.addEventListener("click", () => {
+      playing = !playing;
+      player.classList.toggle("is-playing", playing);
+      const icon = playBtn.querySelector("i");
+      if (icon) icon.className = playing ? "an-i an-i--pause" : "an-i an-i--play";
+    });
+    prevBtn?.addEventListener("click", () => { idx = (idx + tracks.length - 1) % tracks.length; paintTrack(); });
+    nextBtn?.addEventListener("click", () => { idx = (idx + 1) % tracks.length; paintTrack(); });
+
+    if (!reduce) {
+      setInterval(() => {
+        if (!playing) return;
+        pos = (pos + 0.6) % 100;
+        groove?.style.setProperty("--v", pos.toFixed(1));
+      }, 600);
+    }
+  }
+
+  // 5. Mirror: clicking Mirrored flips the live studio photograph smoothly.
+  const mirrorBtn = $(".an-mirror__controls .an-btn", bento);
+  const mirrorGlass = $(".an-mirror .an-glass", bento);
+  mirrorBtn?.addEventListener("click", () => {
+    mirrorGlass?.classList.toggle("is-mirrored");
+  });
+
+  // 6. Live Agents: Allow / Allow for this session / Deny resolves with Replay.
+  const agentCard = $(".an-agent-card", bento);
+  const agentActions = agentCard?.querySelector(".an-agent-card__actions");
+  if (agentCard && agentActions) {
+    const originalHTML = agentActions.innerHTML;
+    agentActions.addEventListener("click", (e) => {
+      const btn = e.target.closest(".an-btn");
+      if (!btn) return;
+      if (btn.dataset.replay === "1") {
+        agentCard.classList.remove("is-resolved");
+        agentActions.innerHTML = originalHTML;
+        return;
+      }
+      const isPrimary = btn.classList.contains("an-btn--primary");
+      const label = isPrimary
+        ? tr("Allowed ✓", "Permitido ✓", "Permès ✓")
+        : btn.textContent.trim().toLowerCase().includes("session") || btn.textContent.trim().toLowerCase().includes("sesi")
+          ? tr("Allowed for session ✓", "Permitido esta sesión ✓", "Permès aquesta sessió ✓")
+          : tr("Denied", "Denegado", "Denegat");
+      agentCard.classList.add("is-resolved");
+      agentActions.innerHTML = `<span class="an-stamp">${label}</span><span class="an-spacer"></span><span class="an-btn an-btn--quiet an-btn--28" data-replay="1">${tr("Replay", "Repetir", "Repeteix")}</span>`;
+    });
+  }
+
+  // 7. Ask: clicking the prompt or send arrow cycles realistic Q&As.
+  const askCard = $(".an-ask", bento);
+  if (askCard) {
+    const qa = [
+      {
+        q: tr("What do I have today?", "¿Qué tengo hoy?", "Què tinc avui?"),
+        a: tr("Three things today. <b>Design review</b> at 3:00 PM in Studio — that's in 12 minutes, on Google Meet. Then the <b>final hand-off</b> at 4:00, and <b>climbing with Marta</b> at 6:30.",
+          "Tres cosas hoy. <b>Revisión de diseño</b> a las 15:00 en Estudio — en 12 minutos, por Google Meet. Después la <b>entrega final</b> a las 16:00 y <b>escalada con Marta</b> a las 18:30.",
+          "Tres coses avui. <b>Revisió de disseny</b> a les 15:00 a l’Estudi — d’aquí a 12 minuts, per Google Meet. Després l’<b>entrega final</b> a les 16:00 i <b>escalada amb la Marta</b> a les 18:30."),
+      },
+      {
+        q: tr("What's up on my shelf?", "¿Qué tengo en el Altillo?", "Què tinc al Prestatge?"),
+        a: tr("Four items ready to drag: <b>Screen…10.24.12</b>, <b>Invoice-0925.pdf</b>, a note for Marta and <b>brand-kit.zip</b>.",
+          "Cuatro elementos listos para arrastrar: <b>Screen…10.24.12</b>, <b>Invoice-0925.pdf</b>, una nota para Marta y <b>brand-kit.zip</b>.",
+          "Quatre elements a punt per arrossegar: <b>Screen…10.24.12</b>, <b>Invoice-0925.pdf</b>, una nota per a la Marta i <b>brand-kit.zip</b>."),
+      },
+      {
+        q: tr("How is my Claude quota?", "¿Cómo va mi cuota de Claude?", "Com va la meva quota de Claude?"),
+        a: tr("Claude Max is at <b>85%</b> of its current session and refills in <b>1 h 11 min</b>. Codex is at 34% for the week.",
+          "Claude Max está al <b>85%</b> de su sesión actual y se rellena en <b>1 h 11 min</b>. Codex está al 34% de la semana.",
+          "Claude Max és al <b>85%</b> de la sessió actual i es reomple d’aquí a <b>1 h 11 min</b>. Codex és al 34% de la setmana."),
+      },
+    ];
+    let qIdx = 0;
+    const qSlip = $(".an-qslip", askCard);
+    const ans = $(".an-answer", askCard);
+    const prompt = $(".an-prompt", askCard);
+    prompt?.addEventListener("click", () => {
+      qIdx = (qIdx + 1) % qa.length;
+      if (qSlip) qSlip.textContent = qa[qIdx].q;
+      if (ans) ans.innerHTML = qa[qIdx].a;
+    });
+  }
+
+  // 8. Drawer: clicking tucked menu bar icons switches the floating menu.
+  const drawer = $(".an-drawer", bento);
+  if (drawer) {
+    const menus = [
+      { left: "34px", icon: "an-i--cloud", title: "iCloud Drive", sub: tr("Up to date · 4.2 GB free", "Al día · 4,2 GB libres", "Al dia · 4,2 GB lliures"), items: [tr("Open iCloud Drive", "Abrir iCloud Drive", "Obre iCloud Drive"), tr("Pause syncing", "Pausar sincronización", "Pausa la sincronització")] },
+      { left: "68px", icon: "an-i--shield", title: "VPN", sub: tr("Connected · altillo-mini", "Conectada · altillo-mini", "Connectada · altillo-mini"), items: [tr("Disconnect", "Desconectar", "Desconnecta"), "Exit node: none"] },
+      { left: "102px", icon: "an-i--moon", title: tr("Focus", "Concentración", "Concentració"), sub: tr("Work · until 18:00", "Trabajo · hasta las 18:00", "Feina · fins a les 18:00"), items: [tr("Turn off Focus", "Desactivar", "Desactiva"), tr("Extend 1 hour", "Ampliar 1 hora", "Amplia 1 hora")] },
+    ];
+    const icons = $$(".an-drawer__icon", drawer);
+    const menuEl = $(".an-menu", drawer);
+    icons.forEach((ic, i) => {
+      ic.addEventListener("click", () => {
+        icons.forEach((n, j) => n.classList.toggle("is-open", j === i));
+        const m = menus[i];
+        if (menuEl && m) {
+          menuEl.style.left = m.left;
+          menuEl.innerHTML = `<div class="an-menu__head"><i class="an-i ${m.icon}"></i><div><b>${m.title}</b><small>${m.sub}</small></div></div><div class="an-menu__sep"></div><span class="an-menu__item">${m.items[0]}</span><span class="an-menu__item">${m.items[1]}</span>`;
+        }
+      });
+    });
+  }
+}
+mountBentoInteractions();

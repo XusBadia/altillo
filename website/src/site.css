@@ -778,9 +778,10 @@ html:has(.egg-peek.is-in) .hero__ears > * { opacity: 0; }
 .aurio__img--base { opacity: 1; }
 .aurio__img--wink { opacity: 0; }
 @media (hover: hover) and (pointer: fine) {
+  .aurio__mascot:hover .aurio__img--base { opacity: 0; }
   .aurio__mascot:hover .aurio__img--wink { opacity: 1; }
-  .aurio__mascot:hover .aurio__halo { opacity: 1; }
 }
+.aurio__mascot:focus-visible .aurio__img--base { opacity: 0; }
 .aurio__mascot:focus-visible .aurio__img--wink { opacity: 1; }
 html.is-night .aurio__card { filter: saturate(0.55) brightness(0.8); }
 html.is-night .aurio__halo {
@@ -1290,37 +1291,45 @@ html.is-night .btn--amber { box-shadow: inset 0 0 0 0.5px rgb(255 226 168 / 0.7)
   color: var(--day-ink-3);
 }
 .ears-lab__pills {
-  display: flex;
+  display: inline-flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 10px;
+  background: rgb(20 19 17 / 0.06);
+  box-shadow: inset 0 1px 2px rgb(20 19 17 / 0.06);
 }
 .ear-pill {
-  height: 34px;
-  padding: 0 13px;
+  height: 28px;
+  padding: 0 11px;
   border: 0;
-  border-radius: 999px;
-  font: 500 13.5px/1 var(--text-font);
+  border-radius: 7px;
+  font: 500 13px/1 var(--text-font);
+  letter-spacing: -0.008em;
   color: var(--day-ink-2);
-  background: var(--day-soft);
-  box-shadow: inset 0 0 0 1px var(--day-hair);
+  background: transparent;
   cursor: pointer;
-  transition: background-color 160ms ease, color 160ms ease, box-shadow 160ms ease;
+  transition: background-color 180ms var(--ease-out), color 160ms ease, box-shadow 180ms ease;
 }
-.ear-pill:hover { color: var(--day-ink); background: #eae6de; }
+.ear-pill:hover { color: var(--day-ink); }
 .ear-pill[aria-pressed="true"] {
-  color: #fff;
-  background: #141311;
-  box-shadow: none;
+  color: var(--day-ink);
+  background: #ffffff;
+  font-weight: 600;
+  box-shadow: 0 1px 3px rgb(20 19 17 / 0.14), 0 0 0 0.5px rgb(20 19 17 / 0.06);
 }
 
 /* ==========================================================================
    INTERACTIVE MICRO-UIs IN NIGHT BENTO (Home Assistant & Apple Mail)
    ========================================================================== */
 .mini-home {
-  width: min(360px, 100%);
+  width: min(560px, 100%);
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+@media (max-width: 700px) {
+  .mini-home { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 .mini-home__tile {
   position: relative;
@@ -1425,6 +1434,47 @@ html.is-night .btn--amber { box-shadow: inset 0 0 0 0.5px rgb(255 226 168 / 0.7)
   transition: transform 140ms ease;
 }
 .mini-mail__copy:active { transform: scale(0.96); }
+
+/* ==========================================================================
+   INTERACTIVE BENTO CARDS — Make every component in "Everything up there"
+   respond with crisp spring motion.
+   ========================================================================== */
+.bento .an-tile,
+.bento .an-btn,
+.bento .an-drawer__icon,
+.bento .an-accessory__refresh,
+.bento .an-event-row,
+.bento .an-send {
+  cursor: pointer;
+  user-select: none;
+  transition: transform 200ms var(--spring), background-color 180ms ease, opacity 180ms ease, box-shadow 180ms ease;
+}
+.bento .an-tile:hover { transform: translateY(-2px); }
+.bento .an-btn:active,
+.bento .an-drawer__icon:active,
+.bento .an-send:active { transform: scale(0.94); }
+.bento .an-accessory__refresh.is-spinning i {
+  animation: bento-spin 650ms var(--ease-out);
+}
+@keyframes bento-spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+.bento .an-player.is-playing .an-sleeve {
+  transform: scale(1.04);
+  transition: transform 360ms var(--spring);
+}
+.bento .an-event-row.is-active {
+  box-shadow: inset 0 0 0 1px rgb(var(--amber-rgb) / 0.45);
+  background: rgb(255 181 71 / 0.08);
+}
+.bento .an-agent-card.is-resolved {
+  opacity: 0.78;
+  transition: opacity 280ms ease, transform 280ms var(--ease-out);
+}
+.bento .an-menu {
+  transition: left 280ms var(--spring), opacity 180ms ease;
+}
+html.is-night .band--day .ears-lab__pills { background: #141416; box-shadow: inset 0 0 0 1px var(--hair); }
+html.is-night .band--day .ear-pill { background: transparent; color: var(--text-2); box-shadow: none; }
+html.is-night .band--day .ear-pill[aria-pressed="true"] { background: #26262a; color: var(--text); box-shadow: 0 1px 3px rgb(0 0 0 / 0.5); }
 
 /* ==========================================================================
    NIGHT HALF ("Desván Nocturno") — Smooth architectural dusk transition
