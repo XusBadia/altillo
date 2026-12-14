@@ -302,76 +302,27 @@
     </div>
 
     <div class="ears-lab__controls">
-      <div class="ears-lab__auto">
-        <div class="ears-lab__auto-copy">
-          <strong>El que importa ara</strong>
-          <span>Prova com s’adapta Altillo al teu dia — o toca qualsevol de les dues orelles a dalt.</span>
-        </div>
-        <div class="ears-lab__scenarios" role="group" aria-label="Escenaris automàtics">
-          <button type="button" class="ear-scene" data-ear-preset="meeting" aria-pressed="true">
-            <span class="ear-scene__ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="3"/><path d="M16 2v4M8 2v4M3 10h18"/></svg></span>
-            Reunió a prop
-          </button>
-          <button type="button" class="ear-scene" data-ear-preset="agent" aria-pressed="false">
-            <span class="ear-scene__ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 11V6a2 2 0 0 0-4 0v4M14 10V4a2 2 0 0 0-4 0v6M10 10V5a2 2 0 0 0-4 0v9c0 4 3 7 7 7h1a7 7 0 0 0 7-7v-3a2 2 0 0 0-3-1.7"/></svg></span>
-            Agent trucant
-          </button>
-          <button type="button" class="ear-scene" data-ear-preset="focus" aria-pressed="false">
-            <span class="ear-scene__ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 1.5M9 2h6"/></svg></span>
-            Sessió de focus
-          </button>
-        </div>
-      </div>
-
-      <div>
+      <div class="ears-lab__col">
         <span class="ears-lab__group-label">Orella esquerra</span>
-        <div class="ears-lab__tiles" role="group" aria-label="Orella esquerra">
-          <button type="button" class="ear-tile ear-tile--cal" data-ear-left="calendar" aria-pressed="true">
-            <span class="ear-tile__badge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="3"/><path d="M16 2v4M8 2v4M3 10h18"/></svg></span>
-            Agenda
-          </button>
-          <button type="button" class="ear-tile ear-tile--agents" data-ear-left="agents" aria-pressed="false">
-            <span class="ear-tile__badge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 11V6a2 2 0 0 0-4 0v4M14 10V4a2 2 0 0 0-4 0v6M10 10V5a2 2 0 0 0-4 0v9c0 4 3 7 7 7h1a7 7 0 0 0 7-7v-3a2 2 0 0 0-3-1.7"/></svg></span>
-            Agents
-          </button>
-          <button type="button" class="ear-tile ear-tile--usage" data-ear-left="usage" aria-pressed="false">
-            <span class="ear-tile__badge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 9 9"/><path d="M12 12l5-5"/></svg></span>
-            Ús IA
-          </button>
-          <button type="button" class="ear-tile ear-tile--timer" data-ear-left="timer" aria-pressed="false">
-            <span class="ear-tile__badge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 1.5M9 2h6"/></svg></span>
-            Timer
-          </button>
-          <button type="button" class="ear-tile ear-tile--none" data-ear-left="none" aria-pressed="false">
-            <span class="ear-tile__badge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14"/></svg></span>
-            Buit
-          </button>
+        <div class="ears-lab__row" role="group" aria-label="Orella esquerra">
+          <button type="button" class="ear-opt" data-ear-left="calendar" aria-pressed="true">Agenda</button>
+          <button type="button" class="ear-opt" data-ear-left="agents" aria-pressed="false">Agents</button>
+          <button type="button" class="ear-opt" data-ear-left="usage" aria-pressed="false">Ús d’IA</button>
+          <button type="button" class="ear-opt" data-ear-left="timer" aria-pressed="false">Timer</button>
+          <button type="button" class="ear-opt" data-ear-left="none" aria-pressed="false">Buit</button>
         </div>
       </div>
 
-      <div>
+      <div class="ears-lab__divider" aria-hidden="true"></div>
+
+      <div class="ears-lab__col ears-lab__col--right">
         <span class="ears-lab__group-label">Orella dreta</span>
-        <div class="ears-lab__tiles" role="group" aria-label="Orella dreta">
-          <button type="button" class="ear-tile ear-tile--music" data-ear-right="music" aria-pressed="true">
-            <span class="ear-tile__badge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></span>
-            Sona
-          </button>
-          <button type="button" class="ear-tile ear-tile--shelf" data-ear-right="shelf" aria-pressed="false">
-            <span class="ear-tile__badge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/><path d="M9 21v-6h6v6"/></svg></span>
-            Prestatge
-          </button>
-          <button type="button" class="ear-tile ear-tile--usage" data-ear-right="usage" aria-pressed="false">
-            <span class="ear-tile__badge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 9 9"/><path d="M12 12l5-5"/></svg></span>
-            Ús IA
-          </button>
-          <button type="button" class="ear-tile ear-tile--timer" data-ear-right="timer" aria-pressed="false">
-            <span class="ear-tile__badge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 1.5M9 2h6"/></svg></span>
-            Timer
-          </button>
-          <button type="button" class="ear-tile ear-tile--none" data-ear-right="none" aria-pressed="false">
-            <span class="ear-tile__badge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14"/></svg></span>
-            Buit
-          </button>
+        <div class="ears-lab__row" role="group" aria-label="Orella dreta">
+          <button type="button" class="ear-opt" data-ear-right="music" aria-pressed="true">Sona</button>
+          <button type="button" class="ear-opt" data-ear-right="shelf" aria-pressed="false">Prestatge</button>
+          <button type="button" class="ear-opt" data-ear-right="usage" aria-pressed="false">Ús d’IA</button>
+          <button type="button" class="ear-opt" data-ear-right="timer" aria-pressed="false">Timer</button>
+          <button type="button" class="ear-opt" data-ear-right="none" aria-pressed="false">Buit</button>
         </div>
       </div>
     </div>
