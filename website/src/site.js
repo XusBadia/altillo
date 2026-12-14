@@ -666,13 +666,13 @@ function mountBentoInteractions() {
     $$(".mini-cal .an-event-row", bento).forEach((r) => r.classList.toggle("is-active", r === row));
   });
 
-  // 4. Now Playing: Play/Pause + Prev/Next track cycling + progress tick.
+  // 4. Now Playing: Play/Pause + Prev/Next track cycling (with real album covers!) + progress tick.
   const player = $(".mini-player .an-player", bento);
   if (player) {
     const tracks = [
-      { title: "Azotea", by: "Estudio Altillo", pos: 34 },
-      { title: "Luz de tarde", by: "Estudio Altillo", pos: 58 },
-      { title: "Último tranvía", by: "Estudio Altillo", pos: 19 },
+      { title: "Azotea", by: "Estudio Altillo", label: "AZOTEA", cover: "/media/azotea-cover.webp", pos: 34 },
+      { title: "Luz de tarde", by: "Estudio Altillo", label: "LUZ DE TARDE", cover: "/media/luz-de-tarde-cover.webp", pos: 58 },
+      { title: "Último tranvía", by: "Estudio Altillo", label: "TRANVÍA", cover: "/media/ultimo-tranvia-cover.webp", pos: 19 },
     ];
     let idx = 0;
     let playing = true;
@@ -680,15 +680,20 @@ function mountBentoInteractions() {
     player.classList.add("is-playing");
     const titleEl = $(".an-player__title", player);
     const byEl = $(".an-player__by span", player);
+    const artEl = $(".an-art", player);
+    const artLabelEl = $(".an-art > span", player);
     const groove = $(".an-groove", player);
     const playBtn = $(".an-controls .an-btn--primary", player);
     const prevBtn = $(".an-i--prev", player)?.closest(".an-btn");
     const nextBtn = $(".an-i--next", player)?.closest(".an-btn");
 
     const paintTrack = () => {
-      if (titleEl) titleEl.textContent = tracks[idx].title;
-      if (byEl) byEl.textContent = tracks[idx].by;
-      pos = tracks[idx].pos;
+      const t = tracks[idx];
+      if (titleEl) titleEl.textContent = t.title;
+      if (byEl) byEl.textContent = t.by;
+      if (artEl) artEl.style.backgroundImage = `url("${t.cover}")`;
+      if (artLabelEl) artLabelEl.textContent = t.label;
+      pos = t.pos;
       groove?.style.setProperty("--v", String(pos));
     };
 
