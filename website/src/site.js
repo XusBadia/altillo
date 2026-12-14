@@ -565,3 +565,27 @@ function mountEarsLab() {
   render();
 }
 mountEarsLab();
+
+/* ==========================================================================
+   Interactive Night Bento micro-UIs (Home Assistant lights & Mail code copy)
+   ========================================================================== */
+document.addEventListener("click", (e) => {
+  const tile = e.target.closest(".mini-home__tile");
+  if (tile) {
+    const on = tile.getAttribute("aria-pressed") !== "true";
+    tile.setAttribute("aria-pressed", String(on));
+    const stateEl = tile.querySelector(".mini-home__state");
+    if (stateEl) stateEl.textContent = on ? (tile.dataset.on || "On") : (tile.dataset.off || "Off");
+    return;
+  }
+  const copyBtn = e.target.closest(".mini-mail__copy");
+  if (copyBtn) {
+    const code = copyBtn.dataset.code || "482910";
+    navigator.clipboard?.writeText(code).catch(() => {});
+    const original = copyBtn.dataset.label || copyBtn.textContent;
+    copyBtn.dataset.label = original;
+    copyBtn.textContent = tr("Copied ✓", "Copiado ✓", "Copiat ✓");
+    clearTimeout(copyBtn._t);
+    copyBtn._t = setTimeout(() => { copyBtn.textContent = original; }, 1800);
+  }
+});

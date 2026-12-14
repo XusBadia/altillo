@@ -774,16 +774,14 @@ html:has(.egg-peek.is-in) .hero__ears > * { opacity: 0; }
   max-width: none;
   transform: translateX(-50%);
   filter: drop-shadow(0 18px 30px rgb(0 0 0 / 0.55)) saturate(0.94) brightness(0.96);
-  transition: opacity 180ms ease-in-out;
 }
+.aurio__img--base { opacity: 1; }
 .aurio__img--wink { opacity: 0; }
 @media (hover: hover) and (pointer: fine) {
-  .aurio__mascot:hover .aurio__img--base { opacity: 0; }
   .aurio__mascot:hover .aurio__img--wink { opacity: 1; }
   .aurio__mascot:hover .aurio__halo { opacity: 1; }
 }
-.aurio__mascot:focus-visible .aurio__img--base { opacity: 0; transition: none; }
-.aurio__mascot:focus-visible .aurio__img--wink { opacity: 1; transition: none; }
+.aurio__mascot:focus-visible .aurio__img--wink { opacity: 1; }
 html.is-night .aurio__card { filter: saturate(0.55) brightness(0.8); }
 html.is-night .aurio__halo {
   background:
@@ -1211,7 +1209,7 @@ html.is-night .btn--amber { box-shadow: inset 0 0 0 0.5px rgb(255 226 168 / 0.7)
 .ears-lab {
   max-width: calc(var(--wrap) + 2 * var(--gutter));
   margin: 0 auto;
-  padding: clamp(84px, 10vw, 136px) var(--gutter) 0;
+  padding: clamp(84px, 10vw, 136px) var(--gutter) clamp(96px, 11vw, 148px);
 }
 .ears-lab__stage {
   background: var(--day-surface);
@@ -1316,70 +1314,117 @@ html.is-night .btn--amber { box-shadow: inset 0 0 0 0.5px rgb(255 226 168 / 0.7)
 }
 
 /* ==========================================================================
-   MORE IN THE NOTCH — Soft pastel bento strip for the remaining modules
+   INTERACTIVE MICRO-UIs IN NIGHT BENTO (Home Assistant & Apple Mail)
    ========================================================================== */
-.more-strip {
-  max-width: calc(var(--wrap) + 2 * var(--gutter));
-  margin: 0 auto;
-  padding: clamp(80px, 10vw, 128px) var(--gutter) clamp(88px, 11vw, 144px);
-}
-.more-strip__grid {
+.mini-home {
+  width: min(360px, 100%);
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
 }
-.more-card {
+.mini-home__tile {
   position: relative;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  gap: 14px;
-  padding: 26px 26px 24px;
-  border-radius: 22px;
-  background: var(--card-tint, var(--field-stone));
-  box-shadow: inset 0 0 0 1px rgb(20 19 17 / 0.06);
-  transition: transform 240ms var(--ease-out), box-shadow 240ms ease;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 14px 14px 12px;
+  border: 0;
+  border-radius: 16px;
+  text-align: left;
+  color: var(--text);
+  background: #171615;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08);
+  cursor: pointer;
+  transition: background-color 220ms ease, box-shadow 220ms ease, transform 140ms ease;
 }
-.more-card:hover {
-  transform: translateY(-2px);
-  box-shadow: inset 0 0 0 1px rgb(20 19 17 / 0.12), 0 16px 36px rgb(20 19 17 / 0.06);
+.mini-home__tile:active { transform: scale(0.97); }
+.mini-home__tile[aria-pressed="true"] {
+  background: radial-gradient(ellipse 90% 90% at 20% 10%, rgb(255 186 82 / 0.28), transparent 72%), #1e1912;
+  box-shadow: inset 0 0 0 1px rgb(255 190 100 / 0.38), 0 10px 28px rgb(255 181 71 / 0.14);
 }
-.more-card--cream { --card-tint: var(--field-cream); }
-.more-card--sky { --card-tint: var(--field-sky); }
-.more-card--sage { --card-tint: var(--field-sage); }
-.more-card--stone { --card-tint: var(--field-stone); }
-.more-card--rose { --card-tint: var(--field-rose); }
-.more-card__kicker {
-  font: 600 12px/1 var(--text-font);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--day-ink-3);
+.mini-home__bulb {
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  background: rgb(255 255 255 / 0.06);
+  color: var(--text-2);
+  font-size: 14px;
+  transition: background-color 220ms ease, color 220ms ease, box-shadow 220ms ease;
 }
-.more-card h3 {
-  margin-top: 8px;
-  font: 600 20px/1.2 var(--display);
-  letter-spacing: -0.02em;
-  color: var(--day-ink);
+.mini-home__tile[aria-pressed="true"] .mini-home__bulb {
+  background: linear-gradient(#ffd180, var(--bulb));
+  color: #2b1a05;
+  box-shadow: 0 0 16px rgb(255 186 82 / 0.55);
 }
-.more-card p {
-  margin-top: 8px;
-  font-size: 15px;
-  line-height: 1.48;
-  color: var(--day-ink-2);
+.mini-home__name {
+  font: 600 14px/1.2 var(--display);
+  letter-spacing: -0.01em;
 }
-.more-card__link {
-  display: inline-flex;
+.mini-home__state {
+  font: 500 12px/1 var(--text-font);
+  color: var(--text-2);
+}
+.mini-home__tile[aria-pressed="true"] .mini-home__state { color: var(--amber); }
+
+.mini-mail {
+  width: min(350px, 100%);
+  padding: 16px 18px;
+  border-radius: 18px;
+  background: linear-gradient(180deg, #171615 0%, #121110 100%);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.1), 0 14px 36px rgb(0 0 0 / 0.5);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.mini-mail__top {
+  display: flex;
   align-items: center;
-  gap: 5px;
-  font: 600 13.5px/1 var(--text-font);
-  color: #8f4f07;
-  margin-top: 4px;
+  justify-content: space-between;
+  gap: 10px;
+  font: 500 12px/1 var(--text-font);
+  color: var(--text-2);
 }
-.more-card__link:hover { text-decoration: underline; text-underline-offset: 3px; }
-.more-strip__foot {
-  margin-top: 28px;
-  text-align: center;
+.mini-mail__badge {
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  color: var(--amber);
+  background: rgb(255 181 71 / 0.12);
 }
+.mini-mail__subj {
+  font: 600 15px/1.25 var(--display);
+  color: var(--text);
+}
+.mini-mail__code-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgb(255 255 255 / 0.04);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.07);
+}
+.mini-mail__code {
+  font: 600 20px/1 ui-monospace, "SF Mono", Menlo, monospace;
+  letter-spacing: 0.12em;
+  color: #fff3df;
+}
+.mini-mail__copy {
+  height: 30px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  font: 600 12.5px/1 var(--text-font);
+  color: #2b1a05;
+  background: linear-gradient(#ffc574, var(--bulb));
+  cursor: pointer;
+  transition: transform 140ms ease;
+}
+.mini-mail__copy:active { transform: scale(0.96); }
 
 /* ==========================================================================
    NIGHT HALF ("Desván Nocturno") — Smooth architectural dusk transition

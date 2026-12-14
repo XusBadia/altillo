@@ -338,75 +338,6 @@
   </div>
 </section>
 
-<!-- =============================================== MORE IN THE NOTCH ===== -->
-<section class="more-strip" aria-labelledby="more-title">
-  <div class="feature__head">
-    <p class="eyebrow">More up there</p>
-    <h2 id="more-title" class="lines"><span class="ln">Quiet tools,</span> <span class="ln">when you need them.</span></h2>
-    <p class="lede reveal">Turn on only the modules you use. Everything stays out of sight until you hover or summon it.</p>
-  </div>
-
-  <div class="more-strip__grid">
-    <article class="more-card more-card--cream">
-      <div>
-        <span class="more-card__kicker">Home Assistant · Beta</span>
-        <h3>Home</h3>
-        <p>Switch lights, dim bulbs, open blinds, run scenes, and see a live camera snapshot when the doorbell rings.</p>
-      </div>
-      <a class="more-card__link" href="/features/home/">Explore Home ›</a>
-    </article>
-
-    <article class="more-card more-card--sky">
-      <div>
-        <span class="more-card__kicker">Apple Mail · Opt-in</span>
-        <h3>Mail &amp; sign-in codes</h3>
-        <p>One-time codes and magic links surface in the notch and vanish from memory after five minutes.</p>
-      </div>
-      <a class="more-card__link" href="/features/mail/">Explore Mail ›</a>
-    </article>
-
-    <article class="more-card more-card--sage">
-      <div>
-        <span class="more-card__kicker">Focus</span>
-        <h3>Timers &amp; Pomodoro</h3>
-        <p>Run named timers or a persistent Pomodoro cycle with a quiet countdown beside the notch.</p>
-      </div>
-      <a class="more-card__link" href="/features/">All 16 features ›</a>
-    </article>
-
-    <article class="more-card more-card--stone">
-      <div>
-        <span class="more-card__kicker">On-device OCR</span>
-        <h3>Clipboard history</h3>
-        <p>Search copied text, images and file references with local image text recognition and pinned items.</p>
-      </div>
-      <a class="more-card__link" href="/features/">All 16 features ›</a>
-    </article>
-
-    <article class="more-card more-card--rose">
-      <div>
-        <span class="more-card__kicker">Utilities</span>
-        <h3>Keep Awake &amp; Reminders</h3>
-        <p>Keep your Mac awake for 30 min, 1 h or 2 h, and check off today’s Apple Reminders from the top.</p>
-      </div>
-      <a class="more-card__link" href="/features/">All 16 features ›</a>
-    </article>
-
-    <article class="more-card more-card--cream">
-      <div>
-        <span class="more-card__kicker">Automation</span>
-        <h3>Notes &amp; Shortcuts</h3>
-        <p>Jot a quick note you can drag into any app, and trigger your favourite Apple Shortcuts in one click.</p>
-      </div>
-      <a class="more-card__link" href="/features/">All 16 features ›</a>
-    </article>
-  </div>
-
-  <div class="more-strip__foot">
-    <a class="btn btn--ghost" href="/features/">Browse all 16 features <span class="chev" aria-hidden="true">›</span></a>
-  </div>
-</section>
-
 </div><!-- /.band--day -->
 
 <div class="band band--night">
@@ -609,7 +540,7 @@
           </header>
           <div class="an-body an-body--module">
             <div class="an-mirror">
-              <div class="an-card an-mirror__frame"><div class="an-glass is-mirrored"><svg viewBox="0 0 256 144" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="256" height="144" fill="#d9c9b0"/><rect x="14" y="10" width="54" height="74" rx="2" fill="#f7efe0" stroke="#9c8568" stroke-width="3"/><path d="M0 128h256v16H0z" fill="#6d5846"/><path d="M84 144c3-34 18-52 44-52s41 18 44 52z" fill="#33495a"/><ellipse cx="128" cy="66" rx="22" ry="26" fill="#dca184"/><path d="M105 66c-2-24 10-37 26-36 17 1 26 14 22 34-5-4-7-11-7-18-10 6-22 8-38 7z" fill="#3b2a24"/></svg></div></div>
+              <div class="an-card an-mirror__frame"><div class="an-glass is-mirrored"><img src="/media/mirror-portrait.webp" alt="" width="800" height="450" loading="lazy" decoding="async"></div></div>
               <div class="an-mirror__controls">
                 <span class="an-btn an-btn--ghost an-btn--28"><i class="an-i an-i--flip"></i>Mirrored</span>
                 <span class="an-mirror__camera"><i class="an-i an-i--camera"></i>FaceTime HD Camera</span>
@@ -690,6 +621,69 @@
         <h3>Live agents</h3>
         <p>“Claude Code wants to run <code>git push</code>.” Approve or deny from the notch without leaving what you're doing.</p>
         <a class="cell__more" href="/features/agents/">See supported agents &amp; hooks ›</a>
+      </div>
+    </article>
+
+    <!-- Home Assistant (interactive micro-UI) -->
+    <article class="cell">
+      <div class="cell__vis">
+        <div class="mini-home" role="group" aria-label="Home Assistant quick controls">
+          <button type="button" class="mini-home__tile" aria-pressed="true" data-on="Warm · 72%" data-off="Off">
+            <span class="mini-home__bulb" aria-hidden="true">☀</span>
+            <div>
+              <div class="mini-home__name">Desk lamp</div>
+              <div class="mini-home__state">Warm · 72%</div>
+            </div>
+          </button>
+          <button type="button" class="mini-home__tile" aria-pressed="false" data-on="On · 40%" data-off="Off">
+            <span class="mini-home__bulb" aria-hidden="true">☀</span>
+            <div>
+              <div class="mini-home__name">Studio ceiling</div>
+              <div class="mini-home__state">Off</div>
+            </div>
+          </button>
+          <button type="button" class="mini-home__tile" aria-pressed="true" data-on="Open" data-off="Closed">
+            <span class="mini-home__bulb" aria-hidden="true">▤</span>
+            <div>
+              <div class="mini-home__name">Blinds</div>
+              <div class="mini-home__state">Open</div>
+            </div>
+          </button>
+          <button type="button" class="mini-home__tile" aria-pressed="false" data-on="Active" data-off="Scene">
+            <span class="mini-home__bulb" aria-hidden="true">☾</span>
+            <div>
+              <div class="mini-home__name">Focus mode</div>
+              <div class="mini-home__state">Scene</div>
+            </div>
+          </button>
+        </div>
+      </div>
+      <div class="cell__text">
+        <h3>Home Assistant</h3>
+        <p>Tap a tile above. Control lights, dimmers, blinds and doorbell snapshots over your local network.</p>
+        <a class="cell__more" href="/features/home/">Explore Home ›</a>
+      </div>
+    </article>
+
+    <!-- Apple Mail sign-in codes (interactive micro-UI) -->
+    <article class="cell">
+      <div class="cell__vis">
+        <div class="mini-mail">
+          <div class="mini-mail__top">
+            <span>Apple Mail · GitHub</span>
+            <span class="mini-mail__badge">Vanishes in 5 min</span>
+          </div>
+          <div class="mini-mail__subj">Your sign-in verification code</div>
+          <div class="mini-mail__code-row">
+            <span class="mini-mail__code">482 910</span>
+            <button type="button" class="mini-mail__copy" data-code="482910">Copy</button>
+          </div>
+        </div>
+      </div>
+      <div class="cell__text">
+        <h3>Mail &amp; sign-in codes</h3>
+        <p>One-time codes and magic links surface briefly in the notch and vanish from memory after five minutes.</p>
+        <a class="cell__more" href="/features/mail/">Explore Mail ›</a>
       </div>
     </article>
 

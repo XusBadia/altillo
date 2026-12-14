@@ -1177,28 +1177,17 @@
   -webkit-mask-composite: xor;
   mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
 }
-/* Sample artwork, drawn in CSS: a sun over two green peaks, «ARRIBA». */
+/* Sample artwork: editorial golden-hour photograph for «Azotea». */
 .an-art {
   position: absolute;
   inset: 0;
-  background:
-    radial-gradient(circle at 64% 33%, #e9a24f 0 20%, transparent 20.5%),
-    #e3d3b0;
-}
-.an-art::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background:
-    linear-gradient(#6f8a69, #6f8a69);
-  clip-path: polygon(0 100%, 0 78%, 30% 30%, 48% 62%, 70% 42%, 100% 88%, 100% 100%);
+  background: url("/media/azotea-cover.webp") center / cover no-repeat, #2a211b;
 }
 .an-art::after {
   content: "";
   position: absolute;
   inset: 0;
-  background: #3f5347;
-  clip-path: polygon(0 100%, 0 70%, 30% 30%, 44% 64%, 38% 100%);
+  background: linear-gradient(180deg, transparent 52%, rgb(0 0 0 / 0.42) 100%);
 }
 .an-art > span {
   position: absolute;

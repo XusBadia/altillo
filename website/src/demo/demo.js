@@ -369,31 +369,7 @@ function thumbMarkup(file) {
   return `<div class="an-thumb an-thumb--${file.thumb}" style="${style}"></div>`;
 }
 
-const PORTRAIT = `
-<svg viewBox="0 0 256 144" preserveAspectRatio="xMidYMid slice" role="img" focusable="false">
-  <defs>
-    <linearGradient id="dmw" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#e9dcc7"/><stop offset="1" stop-color="#bfa98f"/></linearGradient>
-    <radialGradient id="dml" cx="0.12" cy="0.2" r="0.7"><stop stop-color="#fff3d6" stop-opacity=".85"/><stop offset="1" stop-color="#fff3d6" stop-opacity="0"/></radialGradient>
-    <linearGradient id="dms" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#3d5a6c"/><stop offset="1" stop-color="#26394a"/></linearGradient>
-  </defs>
-  <rect width="256" height="144" fill="url(#dmw)"/>
-  <rect x="14" y="10" width="54" height="74" rx="2" fill="#f7efe0" stroke="#9c8568" stroke-width="3"/>
-  <path d="M41 10v74M14 47h54" stroke="#9c8568" stroke-width="2"/>
-  <rect width="256" height="144" fill="url(#dml)"/>
-  <rect x="198" y="30" width="44" height="30" rx="2" fill="#6f8a69"/><circle cx="228" cy="40" r="6" fill="#e9a24f"/>
-  <path d="M198 60l14-14 10 9 8-6 12 11z" fill="#3f5347"/>
-  <g transform="translate(206 86)"><path d="M14 44 12 8M13 26 2 16M13 32l12-15" stroke="#4d6a4b" stroke-width="3" fill="none"/><ellipse cx="3" cy="15" rx="9" ry="4" transform="rotate(34 3 15)" fill="#6c8a5f"/><ellipse cx="25" cy="15" rx="10" ry="4.5" transform="rotate(-38 25 15)" fill="#5b7753"/><path d="M2 40h24l-4 18H6z" fill="#b0714d"/></g>
-  <path d="M0 128h256v16H0z" fill="#6d5846"/>
-  <g>
-    <path d="M84 144c3-34 18-52 44-52s41 18 44 52z" fill="url(#dms)"/>
-    <path d="M116 92q12 14 24 0l-3 16h-18z" fill="#c78d6c"/>
-    <ellipse cx="128" cy="66" rx="22" ry="26" fill="#dca184"/>
-    <path d="M105 66c-2-24 10-37 26-36 17 1 26 14 22 34-5-4-7-11-7-18-10 6-22 8-38 7-1 5-2 9-3 13z" fill="#3b2a24"/>
-    <circle cx="120" cy="68" r="2" fill="#2e211c"/><circle cx="137" cy="68" r="2" fill="#2e211c"/>
-    <path d="M122 79q6 4 12 0" fill="none" stroke="#9b5e4d" stroke-width="2" stroke-linecap="round"/>
-    <path d="M104 56c4-9 12-14 20-15" stroke="#5a4038" stroke-width="2" fill="none" opacity=".6"/>
-  </g>
-</svg>`;
+const PORTRAIT = `<img src="/media/mirror-portrait.webp" alt="" width="800" height="450" decoding="async">`;
 
 // ================================================================ mount ====
 export function mountDemo(root, options = {}) {
