@@ -802,16 +802,8 @@ struct SettingsDrawerPane: View {
     }
 
     private func reorder(_ entry: MenuBarEntry, offset: Int) {
-        let entries = store.drawerEntries
-        guard let index = entries.firstIndex(where: { $0.id == entry.id }) else { return }
-        let destination = index + offset
-        guard entries.indices.contains(destination) else { return }
-        if offset < 0 {
-            store.reorderDrawerEntry(entry, before: entries[destination])
-        } else {
-            let afterDestination = destination + 1
-            store.reorderDrawerEntry(entry, before: entries.indices.contains(afterDestination)
-                ? entries[afterDestination] : nil)
+        withAnimation(revealAnimation) {
+            _ = store.moveDrawerEntry(entry, by: offset)
         }
     }
 

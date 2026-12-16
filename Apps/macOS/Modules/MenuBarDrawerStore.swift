@@ -375,11 +375,27 @@ final class MenuBarDrawerStore: NSObject {
     }
 
     /// Reorders the compact Drawer. Dropping on an icon places the dragged one before it; dropping on the
-    /// background sends it to the end.
-    func reorderDrawerEntry(_ entry: MenuBarEntry, before target: MenuBarEntry?) {
-        guard isInDrawer(entry), target?.id != entry.id else { return }
-        drawerOrder = DrawerOrder.moving(entry.id, before: target?.id, in: drawerEntries.map(\.id))
+    /// background sends it to the end. Returns whether the order changed.
+    @discardableResult
+    func reorderDrawerEntry(_ entry: MenuBarEntry, before target: MenuBarEntry?) -> Bool {
+        guard isInDrawer(entry), target?.id != entry.id else { return false }
+        let current = drawerEntries.map(\.id)
+        let updated = DrawerOrder.moving(entry.id, before: target?.id, in: current)
+        guard updated != current else { return false }
+        drawerOrder = updated
         defaults.set(drawerOrder, forKey: Key.order)
+        return true
+    }
+
+    /// Moves a Drawer icon earlier (negative) or later (positive) by `offset` slots. Returns whether it moved.
+    @discardableResult
+    func moveDrawerEntry(_ entry: MenuBarEntry, by offset: Int) -> Bool {
+        guard isInDrawer(entry) else { return false }
+        let current = drawerEntries.map(\.id)
+        guard let updated = DrawerOrder.moving(entry.id, by: offset, in: current) else { return false }
+        drawerOrder = updated
+        defaults.set(drawerOrder, forKey: Key.order)
+        return true
     }
 
     @discardableResult
@@ -1172,6 +1188,57 @@ enum DrawerOrder {
             result.append(id)
         }
         return result
+    }
+
+    static func moving(_ id: String, by offset: Int, in order: [String]) -> [String]? {
+        guard offset != 0, let index = order.firstIndex(of: id) else { return nil }
+        let destination = index + offset
+        guard order.indices.contains(destination) else { return nil }
+        var result = order
+        result.remove(at: index)
+        result.insert(id, at: destination)
+        return result
+    }
+
+    /// Horizontal slot ranges (`minX...maxX`) for a single-row strip with `spacing`.
+    static func slotFrames(
+        ids: [String], widths: [String: CGFloat], defaultWidth: CGFloat, spacing: CGFloat
+    ) -> [String: ClosedRange<CGFloat>] {
+        var x: CGFloat = 0
+        var frames: [String: ClosedRange<CGFloat>] = [:]
+        frames.reserveCapacity(ids.count)
+        for id in ids {
+            let width = widths[id] ?? defaultWidth
+            frames[id] = x...(x + width)
+            x += width + spacing
+        }
+        return frames
+    }
+
+    /// Returns the ID to insert `movingID` before (or `nil` for the end) when `pointerX` crosses a neighbour's
+    /// midpoint, or `nil` (outer optional) when `movingID` should stay in place.
+    static func dragTarget(
+        movingID: String, pointerX: CGFloat, in orderedIDs: [String], slots: [String: ClosedRange<CGFloat>]
+    ) -> String?? {
+        guard let currentIndex = orderedIDs.firstIndex(of: movingID) else { return nil }
+        if currentIndex > 0 {
+            for index in 0..<currentIndex {
+                let candidateID = orderedIDs[index]
+                if let range = slots[candidateID], pointerX < (range.lowerBound + range.upperBound) / 2 {
+                    return .some(candidateID)
+                }
+            }
+        }
+        if currentIndex + 1 < orderedIDs.count {
+            for index in stride(from: orderedIDs.count - 1, through: currentIndex + 1, by: -1) {
+                let candidateID = orderedIDs[index]
+                if let range = slots[candidateID], pointerX > (range.lowerBound + range.upperBound) / 2 {
+                    let nextIndex = index + 1
+                    return .some(nextIndex < orderedIDs.count ? orderedIDs[nextIndex] : nil)
+                }
+            }
+        }
+        return nil
     }
 }
 

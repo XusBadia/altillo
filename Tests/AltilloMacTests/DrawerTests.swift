@@ -605,6 +605,60 @@ struct DrawerTests {
         #expect(reordered.count(where: { $0 == "vpn" }) == 1)
     }
 
+    @Test func steppingReordersOneSlotAtATimeAndStopsAtTheEdges() {
+        let order = ["calendar", "vpn", "cloud"]
+
+        #expect(DrawerOrder.moving("vpn", by: -1, in: order) == ["vpn", "calendar", "cloud"])
+        #expect(DrawerOrder.moving("vpn", by: 1, in: order) == ["calendar", "cloud", "vpn"])
+        #expect(DrawerOrder.moving("calendar", by: -1, in: order) == nil)
+        #expect(DrawerOrder.moving("cloud", by: 1, in: order) == nil)
+        #expect(DrawerOrder.moving("vpn", by: 0, in: order) == nil)
+    }
+
+    @Test func draggingAcrossVariableWidthSlotsTargetsTheCrossedNeighbourWithoutOscillating() {
+        let order = ["narrow", "wide", "end"]
+        let widths: [String: CGFloat] = ["narrow": 30, "wide": 90, "end": 30]
+        // narrow: 0...30 (mid 15), wide: 34...124 (mid 79), end: 128...158 (mid 143)
+        let slots = DrawerOrder.slotFrames(ids: order, widths: widths, defaultWidth: 30, spacing: 4)
+
+        // Not past wide's midpoint yet -> stays put.
+        #expect(DrawerOrder.dragTarget(movingID: "narrow", pointerX: 78, in: order, slots: slots) == nil)
+        // Past wide's midpoint -> inserts before "end".
+        #expect(DrawerOrder.dragTarget(movingID: "narrow", pointerX: 80, in: order, slots: slots) == .some("end"))
+        // Fast drag past "end" -> moves to the end (nil target).
+        #expect(DrawerOrder.dragTarget(movingID: "narrow", pointerX: 150, in: order, slots: slots) == .some(nil))
+
+        // After swapping "narrow" after "wide", the same pointer position (80) must not swap back.
+        let swapped = DrawerOrder.moving("narrow", before: "end", in: order)
+        let swappedSlots = DrawerOrder.slotFrames(ids: swapped, widths: widths, defaultWidth: 30, spacing: 4)
+        // wide: 0...90 (mid 45), narrow: 94...124 (mid 109), end: 128...158 (mid 143)
+        #expect(DrawerOrder.dragTarget(movingID: "narrow", pointerX: 80, in: swapped, slots: swappedSlots) == nil)
+        #expect(DrawerOrder.dragTarget(movingID: "narrow", pointerX: 44, in: swapped, slots: swappedSlots) == .some("wide"))
+    }
+
+    @Test func storeReorderingPersistsAndReportsWhetherOrderChanged() {
+        let storage = Self.makeDefaults()
+        defer { UserDefaults.standard.removePersistentDomain(forName: storage.suite) }
+        storage.defaults.set(true, forKey: "drawer.enabled")
+        let store = Self.makeStore(storage.defaults, concealer: FakeConcealer())
+        let first = Self.item("com.a")
+        let second = Self.item("com.b")
+        let third = Self.item("com.c")
+        store.setCatalogForTesting([first, second, third], hasAccess: true)
+        store.move(first, toDrawer: true)
+        store.move(second, toDrawer: true)
+        store.move(third, toDrawer: true)
+
+        #expect(store.drawerEntries.map(\.id) == [first.id, second.id, third.id])
+        #expect(!store.moveDrawerEntry(first, by: -1))
+        #expect(store.moveDrawerEntry(first, by: 1))
+        #expect(store.drawerEntries.map(\.id) == [second.id, first.id, third.id])
+        #expect(store.reorderDrawerEntry(third, before: second))
+        #expect(store.drawerEntries.map(\.id) == [third.id, second.id, first.id])
+        #expect(!store.reorderDrawerEntry(third, before: second))
+        #expect(storage.defaults.stringArray(forKey: "drawer.order") == [third.id, second.id, first.id])
+    }
+
     // MARK: - Event-driven refresh
 
     @Test func appearingReusesARecentCleanCatalog() {
