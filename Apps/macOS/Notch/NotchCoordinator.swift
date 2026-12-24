@@ -37,6 +37,8 @@ final class NotchCoordinator {
     ))
     private var observers: [NSObjectProtocol] = []
     private var pendingTimers: [TimerKind: Task<Void, Never>] = [:]
+    /// Turns alerts back on when the mute runs out. Apart from `pendingTimers`: a design scenario mustn't cancel it.
+    private var muteExpiry: Task<Void, Never>?
     /// Only an identifier, so copied sender/subject can be revoked when the transient Mail envelope goes away.
     private var mailAlertMessageID: String?
     private var droppedDuringCurrentDrag = false
@@ -171,6 +173,7 @@ final class NotchCoordinator {
         model.mail.onRevocation = { [weak self] messageID in self?.revokeMailAlert(messageID) }
         observeMailFilters()
         observeSettings()
+        observeMute()
         observeAgentHotKeys()
         // AI usage: last numbers from disk at once, then its own 5-minute rhythm (paused while the Mac sleeps).
         model.usage.postAlert = { [weak self] alert in self?.post(alert) }
@@ -179,7 +182,11 @@ final class NotchCoordinator {
         model.agentHub.postAlert = { [weak self] alert in self?.post(alert) }
         // A slip picked after the clipboard's shortcut, with "paste into the app in front" on.
         model.clipboard.onPasteRequest = { [weak self] in self?.pasteIntoFrontApp() }
-        model.agentHub.isModuleEnabled = { [weak model] in model?.settings.isEnabled(.agents) ?? true }
+        // Muted, nobody would see a request waiting in the notch: the agent asks in the terminal straight away.
+        model.agentHub.holdsHooks = { [weak model] in
+            guard let settings = model?.settings else { return true }
+            return settings.isEnabled(.agents) && !settings.isMuted
+        }
         model.agentHub.start()
         // Kitchen timers (phase 12): running ones come back from disk and ring with the notch closed.
         model.timers.postAlert = { [weak self] alert in self?.post(alert) }
@@ -208,6 +215,7 @@ final class NotchCoordinator {
         ) { [weak self] _ in MainActor.assumeIsolated {
             self?.arrangeScreens()
             self?.expireShelf()
+            self?.model.settings.unmuteIfElapsed()
         } })
         observers.append(workspace.addObserver(
             forName: NSWorkspace.screensDidWakeNotification, object: nil, queue: .main
@@ -232,7 +240,10 @@ final class NotchCoordinator {
         }
         observers.append(center.addObserver(
             forName: .NSSystemClockDidChange, object: nil, queue: .main
-        ) { [weak self] _ in MainActor.assumeIsolated { self?.expireShelf() } })
+        ) { [weak self] _ in MainActor.assumeIsolated {
+            self?.expireShelf()
+            self?.applyMute()
+        } })
     }
 
     func stop() {
@@ -240,6 +251,8 @@ final class NotchCoordinator {
         isStarted = false
         persistShelf()
         cancelAllTimers()
+        muteExpiry?.cancel()
+        muteExpiry = nil
         if let keyMonitor { NSEvent.removeMonitor(keyMonitor) }
         keyMonitor = nil
         if let scrollMonitor { NSEvent.removeMonitor(scrollMonitor) }
@@ -894,6 +907,7 @@ final class NotchCoordinator {
     /// Never interrupts an open notch, a drag or a frozen design scenario.
     func post(_ alert: NotchAlert) {
         guard isStarted, model.scenario == nil else { return }
+        guard !model.settings.isMuted || alert.source.ringsWhileMuted else { return }
         guard machine.state == .idle || (machine.state == .peek && model.alert != nil) else { return }
         moveLiveForAttention()
         // Over a full-screen app the notch keeps quiet unless the user asked for it as usual.
@@ -919,6 +933,35 @@ final class NotchCoordinator {
         guard model.alert != nil else { return }
         send(.alertExpired)
         // Still under the pointer: it stays until the pointer leaves (and then closes like any peek).
+    }
+
+    /// Follows the bell, the menu bar menu and the mute running out.
+    private func observeMute() {
+        withObservationTracking {
+            _ = model.settings.mutedUntil
+        } onChange: { [weak self] in
+            Task { @MainActor [weak self] in
+                guard let self, self.isStarted else { return }
+                self.observeMute()
+            }
+        }
+        applyMute()
+    }
+
+    private func applyMute() {
+        muteExpiry?.cancel()
+        muteExpiry = nil
+        model.settings.unmuteIfElapsed()
+        guard let end = model.settings.mutedUntil else { return }
+        model.agentHub.holdingMayHaveChanged()
+        // Muted from the menu bar with a peek on screen: it leaves now.
+        if let alert = model.alert, !alert.source.ringsWhileMuted { expireAlert() }
+        guard end != .distantFuture else { return }
+        muteExpiry = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(max(end.timeIntervalSinceNow, 0) + 0.1))
+            guard !Task.isCancelled else { return }
+            self?.model.settings.unmuteIfElapsed()
+        }
     }
 
     private func revokeMailAlert(_ messageID: String?) {
@@ -1181,7 +1224,7 @@ final class NotchCoordinator {
 
     private func applySettings() {
         let settings = model.settings
-        model.agentHub.moduleAvailabilityChanged()
+        model.agentHub.holdingMayHaveChanged()
         let accepted = hotKey.register(settings.assistantHotKey, enabled: settings.modules.contains(.assistant)) {
             [weak self] in self?.summonAssistant()
         }

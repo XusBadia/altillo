@@ -183,7 +183,8 @@ final class NotchModel {
                 right: .agents(AgentsLogic.counts(demo.agents))
             )
         }
-        guard scenario == nil else { return EarsArrangement() }
+        // Muted, the resting notch keeps still: ears come and go (and change width) as much as peeks do.
+        guard scenario == nil, !settings.isMuted else { return EarsArrangement() }
         return EarsArrangementLogic.arrange(
             left: settings.leftEar,
             right: settings.rightEar,

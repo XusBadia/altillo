@@ -171,6 +171,17 @@ final class AltilloSettings {
         didSet { defaults.set(alertsForNowPlaying, forKey: Key.alertsForNowPlaying) }
     }
 
+    /// Alerts are muted until then (`.distantFuture`: until the user turns them back on), nil while they aren't.
+    /// Set it with `mute(for:)` and `unmute()`.
+    var mutedUntil: Date? {
+        didSet { defaults.set(mutedUntil, forKey: Key.mutedUntil) }
+    }
+
+    /// The last mute chosen: what one click on the bell does.
+    var muteDuration: MuteDuration {
+        didSet { defaults.set(muteDuration.rawValue, forKey: Key.muteDuration) }
+    }
+
     /// A timer ringing plays a soft sound as well as peeking (the bell in the Timer section). On by default.
     var timerSound: Bool {
         didSet { defaults.set(timerSound, forKey: Key.timerSound) }
@@ -356,6 +367,8 @@ final class AltilloSettings {
         static let clipboardPastesDirectly = "clipboardPastesDirectly"
         static let alertsForCalendar = "alertsForCalendar"
         static let alertsForNowPlaying = "alertsForNowPlaying"
+        static let mutedUntil = "mutedUntil"
+        static let muteDuration = "muteDuration"
         static let timerSound = "timerSound"
         static let displayMode = "displayMode"
         static let fullScreenBehaviour = "fullScreenBehaviour"
@@ -426,6 +439,8 @@ final class AltilloSettings {
         clipboardPastesDirectly = defaults.bool(forKey: Key.clipboardPastesDirectly)
         alertsForCalendar = defaults.object(forKey: Key.alertsForCalendar) as? Bool ?? true
         alertsForNowPlaying = defaults.object(forKey: Key.alertsForNowPlaying) as? Bool ?? false
+        mutedUntil = (defaults.object(forKey: Key.mutedUntil) as? Date).flatMap { $0 > .now ? $0 : nil }
+        muteDuration = defaults.string(forKey: Key.muteDuration).flatMap(MuteDuration.init) ?? .hour
         timerSound = defaults.object(forKey: Key.timerSound) as? Bool ?? true
         displayMode = defaults.string(forKey: Key.displayMode).flatMap(DisplayMode.init) ?? .notch
         fullScreenBehaviour = defaults.string(forKey: Key.fullScreenBehaviour).flatMap(FullScreenBehaviour.init)

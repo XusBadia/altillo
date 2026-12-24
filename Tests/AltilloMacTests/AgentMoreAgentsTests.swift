@@ -129,7 +129,7 @@ struct AgentRepliesHubTests {
         let hub = hub(path)
         defer { hub.stop() }
         var enabled = false
-        hub.isModuleEnabled = { enabled }
+        hub.holdsHooks = { enabled }
         let start = Date()
         #expect(await Self.stopHook(path, wait: 30) == nil)
         let permission = await Task.detached {
@@ -145,7 +145,7 @@ struct AgentRepliesHubTests {
         let held = Task { await Self.stopHook(path, wait: 30) }
         try await Base().waitUntil { hub.sessions.contains { $0.reply != nil } }
         enabled = false
-        hub.moduleAvailabilityChanged()
+        hub.holdingMayHaveChanged()
         #expect(await held.value == nil)
         #expect(!hub.sessions.contains { $0.reply != nil })
     }

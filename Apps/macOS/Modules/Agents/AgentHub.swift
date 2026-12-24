@@ -33,9 +33,9 @@ final class AgentHub {
 
     /// Shows a peek (a permission asked, a question, a finished turn). Wired by the coordinator.
     @ObservationIgnored var postAlert: (NotchAlert) -> Void = { _ in }
-    /// Whether the Agents module is on. When it's off, no hook is ever held: permission and reply waits get "no
-    /// decision" at once, as if no hooks were installed. Wired by the coordinator.
-    @ObservationIgnored var isModuleEnabled: () -> Bool = { true }
+    /// Whether hooks may wait for an answer in the notch: the Agents module is on and alerts aren't muted. Otherwise
+    /// permission and reply waits get "no decision" at once, as if no hooks were installed. Wired by the coordinator.
+    @ObservationIgnored var holdsHooks: () -> Bool = { true }
     /// The frontmost app's bundle id and pid (injected in tests).
     @ObservationIgnored var frontmostApp: () -> (bundleID: String?, pid: pid_t?) = {
         let app = NSWorkspace.shared.frontmostApplication
@@ -280,9 +280,9 @@ final class AgentHub {
         update(current)
     }
 
-    /// The Agents module was switched on or off. Off: every held hook is let go at once.
-    func moduleAvailabilityChanged() {
-        guard !isModuleEnabled() else { return }
+    /// The Agents module was switched on or off, or alerts muted. When hooks can't wait, every held one is let go.
+    func holdingMayHaveChanged() {
+        guard !holdsHooks() else { return }
         for (id, session) in byID {
             var session = session
             if let channel = session.reply, channel.kind == .stopHook {
@@ -332,8 +332,8 @@ final class AgentHub {
     /// One hook call.
     func receive(_ envelope: HookEnvelope) {
         var envelope = envelope
-        if envelope.waits, !isModuleEnabled() {
-            // Agents module off: behave as if no hooks were installed.
+        if envelope.waits, !holdsHooks() {
+            // Agents module off or alerts muted: behave as if no hooks were installed.
             if let requestID = envelope.requestID { server?.reply(requestID: requestID, decision: .none) }
             envelope.waitsForDecision = false
             envelope.waitsForReply = false

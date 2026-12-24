@@ -8,8 +8,7 @@ struct AltilloApp: App {
         MenuBarExtra {
             AppMenu(coordinator: appDelegate.coordinator)
         } label: {
-            Image(nsImage: Self.menuBarIcon)
-                .accessibilityLabel("Altillo")
+            MenuBarLabel(settings: appDelegate.coordinator.model.settings)
         }
         #if DEBUG
         Window("Spike log", id: SpikeLogView.windowID) {
@@ -18,11 +17,28 @@ struct AltilloApp: App {
         .defaultSize(width: 720, height: 480)
         #endif
     }
+}
+
+/// The status item: dimmed while alerts are muted, the way paused menu bar apps look.
+private struct MenuBarLabel: View {
+    let settings: AltilloSettings
+
+    var body: some View {
+        Image(nsImage: Self.icon(dimmed: settings.isMuted))
+            .accessibilityLabel(Text(verbatim: ["Altillo", settings.muteStatus].compactMap { $0 }.joined(separator: ", ")))
+    }
 
     /// Status items use an image's point size, even when its source is vector art.
-    private static var menuBarIcon: NSImage {
-        let image = (NSImage(named: "MenuBarIcon")?.copy() as? NSImage) ?? NSImage()
-        image.size = NSSize(width: 18, height: 18)
+    private static func icon(dimmed: Bool) -> NSImage {
+        let source = (NSImage(named: "MenuBarIcon")?.copy() as? NSImage) ?? NSImage()
+        source.size = NSSize(width: 18, height: 18)
+        source.isTemplate = true
+        guard dimmed else { return source }
+        // The status bar ignores SwiftUI's opacity; a template's own alpha is kept.
+        let image = NSImage(size: source.size, flipped: false) { rect in
+            source.draw(in: rect, from: .zero, operation: .sourceOver, fraction: 0.4)
+            return true
+        }
         image.isTemplate = true
         return image
     }
@@ -36,6 +52,8 @@ struct AppMenu: View {
     var body: some View {
         Button("Open Altillo") { coordinator.model.actions.send(.click) }
             .keyboardShortcut("a", modifiers: [.command, .option])
+        MuteMenuItems(settings: coordinator.model.settings)
+        Divider()
         Button("Customize the Notch…") { coordinator.beginEditing() }
         Button("Settings…") { SettingsWindowController.shared.show() }
             .keyboardShortcut(",", modifiers: .command)

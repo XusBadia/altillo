@@ -550,6 +550,48 @@ private struct DesvanSettingsButton: View {
     }
 }
 
+/// The bell: one click keeps the closed notch still for a while (the last duration chosen), another brings alerts
+/// back. A right-click offers the other durations.
+private struct DesvanMuteButton: View {
+    let model: NotchModel
+    @State private var isHovering = false
+
+    private var settings: AltilloSettings { model.settings }
+
+    var body: some View {
+        let isMuted = settings.isMuted
+        Button {
+            if isMuted { settings.unmute() } else { settings.mute(for: settings.muteDuration) }
+            model.actions.haptic(.snap)
+        } label: {
+            Image(systemName: isMuted ? "bell.slash.fill" : "bell")
+                .font(.system(size: 13, weight: .medium))
+                .contentTransition(.symbolEffect(.replace))
+                .foregroundStyle(isMuted ? Desvan.Palette.bulb
+                    : (isHovering ? Desvan.Palette.paper : Desvan.Palette.paperSecondary))
+                .frame(width: DesvanHitTarget.minimum, height: DesvanHitTarget.minimum)
+                .background {
+                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                        .fill(Desvan.Palette.paper.opacity(isHovering ? 0.10 : 0))
+                }
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(DesvanPressStyle())
+        .animation(Desvan.Motion.hover, value: isMuted)
+        .onHover { hovering in withAnimation(Desvan.Motion.hover) { isHovering = hovering } }
+        .contextMenu { MuteMenuItems(settings: settings) }
+        .help(help)
+        .accessibilityLabel(isMuted ? "Turn Alerts Back On" : "Mute Alerts")
+        .accessibilityValue(settings.muteStatus ?? "")
+        .accessibilityHint(isMuted ? "" : settings.muteDuration.actionTitle)
+    }
+
+    private var help: String {
+        if let status = settings.muteStatus { return String(localized: "\(status). Click to turn them back on.") }
+        return String(localized: "\(settings.muteDuration.actionTitle). Right-click for other options.")
+    }
+}
+
 private struct DesvanHeaderAccessory: View {
     let model: NotchModel
     let isDropTarget: Bool
@@ -560,7 +602,10 @@ private struct DesvanHeaderAccessory: View {
         HStack(spacing: 4) {
             summary
             if !isDropTarget {
-                DesvanSettingsButton { model.actions.openSettings() }
+                HStack(spacing: 0) {
+                    DesvanMuteButton(model: model)
+                    DesvanSettingsButton { model.actions.openSettings() }
+                }
             }
         }
         .lineLimit(1)
@@ -753,6 +798,10 @@ private struct DesvanHeaderAccessory: View {
             ViewThatFits(in: .horizontal) {
                 agentsRow(counts, long: true)
                 agentsRow(counts, long: false)
+                // The narrowest notch: only the figure that matters most.
+                if counts.waiting > 0, counts.working > 0 {
+                    agentsRow(AgentsLogic.Counts(waiting: counts.waiting, working: 0), long: false)
+                }
             }
             .help(summary)
             .accessibilityElement(children: .ignore)
@@ -812,7 +861,8 @@ private struct DesvanUsageStatus: View {
             }
             .help(help(now: context.date))
         }
-        .fixedSize()
+        // Not fixed horizontally: beside the camera the text has to shorten instead of sliding under it.
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     private func row(long: Bool, now: Date) -> some View {
