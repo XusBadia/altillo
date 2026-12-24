@@ -31,7 +31,14 @@ cleanup() {
       rm -f "$HOOK_PATH"
     fi
   fi
-  hdiutil detach "$MOUNT_POINT" -quiet 2>/dev/null || true
+  # Right after quitting, the app can still hold the volume for a moment: retry before forcing it.
+  for _ in 1 2 3; do
+    hdiutil detach "$MOUNT_POINT" -quiet 2>/dev/null && break
+    sleep 1
+  done
+  if mount | grep -qF "$MOUNT_POINT ("; then
+    hdiutil detach "$MOUNT_POINT" -force -quiet 2>/dev/null || true
+  fi
   rmdir "$MOUNT_POINT" 2>/dev/null || true
 }
 trap cleanup EXIT INT TERM
