@@ -709,6 +709,17 @@ struct AssistantAgentReplyTests {
                                                 sessions: [session(.codex, "api", waiting: true),
                                                            session(.codex, "app", waiting: true)], send: send)
         #expect(fuzzy.receipt == nil)
+        let twins = [session(.codex, "shop/app", waiting: true), session(.codex, "admin/app", waiting: true)]
+        let sameName = AssistantAgentReply.perform(.init(agent: "Codex", project: "app", message: "hi"), isEnabled: true,
+                                                   sessions: twins, send: send)
+        #expect(sameName.receipt == nil && sameName.answer.contains("shop/app, admin/app"))
+        var reached: [String] = []
+        let named = AssistantAgentReply.perform(.init(agent: "Codex", project: "admin/app", message: "hi"),
+                                                isEnabled: true, sessions: twins) { _, session in
+            reached.append(session.cwd)
+            return true
+        }
+        #expect(reached == ["/Users/me/admin/app"] && named.answer.contains("admin/app"))
         let off = AssistantAgentReply.perform(codex, isEnabled: false, sessions: [session(.codex, "api", waiting: true)],
                                               send: send)
         #expect(off.receipt == nil)

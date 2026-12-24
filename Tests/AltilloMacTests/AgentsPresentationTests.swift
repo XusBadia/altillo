@@ -126,6 +126,13 @@ struct AgentsPresentationTests {
         if case .agentRequest = model.contextualActivity { Issue.record("no agent is waiting") }
     }
 
+    @Test func theContextualEarNamesTheFolderLikeTheList() {
+        let waiting = session("p", .waitingPermission, project: "shop/app", request: request("r"))
+        #expect(AgentsLogic.requestSignal(in: [waiting])?.project == "app")
+        let signal = AgentsLogic.requestSignal(in: [waiting, session("w", .working, project: "admin/app")])
+        #expect(signal?.project == "shop/app")
+    }
+
     // MARK: Design scenarios
 
     @Test func theScenariosShowTheSampleSessionsAndTheRealPeek() throws {
@@ -169,6 +176,11 @@ struct AgentsPresentationTests {
         let codex = AssistantAgents.answer(reading, agent: "codex", now: now)
         #expect(codex.contains("openusage") && codex.contains("notes") && !codex.contains("altillo"))
         #expect(AssistantAgents.answer(reading, agent: "badia.me", now: now).contains("badia.me"))
+        let twins = AssistantAgents.Reading(isEnabled: true, sessions: [
+            session("s", .working, project: "shop/app"), session("a", .working, project: "admin/app"),
+        ])
+        #expect(AssistantAgents.answer(twins, agent: "app", now: now).contains("Claude in admin/app"))
+        #expect(!AssistantAgents.answer(twins, agent: "shop/app", now: now).contains("admin/app"))
         #expect(AssistantAgents.answer(reading, agent: "Gemini", now: now).hasPrefix("No Gemini session right now"))
         #expect(AssistantAgents.answer(.init(isEnabled: true, sessions: []), agent: nil, now: now)
             .hasPrefix("No coding agent sessions right now"))

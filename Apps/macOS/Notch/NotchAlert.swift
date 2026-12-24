@@ -61,7 +61,8 @@ struct AgentAlertContext: Equatable, Sendable {
 
     var kind: Kind
     var agent: AgentKind
-    var project: String
+    /// The folder's name as shown next to the other sessions ("app", or "shop/app" when another "app" is around).
+    var project: AgentProjectNames.Name
     /// The verb for a permission ("run", "change", "read"…), nil for other kinds.
     var verb: String?
     /// What the verb acts on, short: "git push", "NotchModel.swift".

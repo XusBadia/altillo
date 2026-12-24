@@ -117,15 +117,18 @@ enum AssistantAgentReply {
             return Result(answer: String(localized: "What should I tell \(name)? Try “tell \(name) to …”."))
         }
         let wanted = AssistantHTML.fold(name)
+        let projects = AgentProjectNames(sessions)
         var candidates = sessions.filter { session in
             let agent = AssistantHTML.fold(session.agent.name)
             return agent == wanted || agent.hasPrefix(wanted) || wanted.hasPrefix(agent)
                 || AssistantHTML.fold(session.agent.rawValue) == wanted.replacingOccurrences(of: " ", with: "")
         }
         if let project = request.project.map(AssistantHTML.fold) {
-            // The exact project first; a prefix or part of the name only when nothing is called exactly that.
+            // The name on screen ("shop/app"), then the exact project; a prefix or part of the name only when
+            // nothing is called exactly that.
+            let shown = candidates.filter { AssistantHTML.fold(projects[$0].text) == project }
             let exact = candidates.filter { AssistantHTML.fold($0.project) == project }
-            candidates = !exact.isEmpty ? exact : candidates.filter {
+            candidates = !shown.isEmpty ? shown : !exact.isEmpty ? exact : candidates.filter {
                 let name = AssistantHTML.fold($0.project)
                 return name.hasPrefix(project) || name.contains(project)
             }
@@ -135,22 +138,23 @@ enum AssistantAgentReply {
         }
         // Two sessions of the same agent and no way to tell which one was meant: nothing is sent.
         guard candidates.count == 1, let session = candidates.first else {
-            let projects = candidates.map(\.project).joined(separator: ", ")
-            return Result(answer: String(localized: "There's more than one \(name) session (\(projects)). Say which one: “tell \(name) in \(candidates[0].project) to …”."))
+            let names = candidates.map { projects[$0].text }
+            return Result(answer: String(localized: "There's more than one \(name) session (\(names.joined(separator: ", "))). Say which one: “tell \(name) in \(names[0]) to …”."))
         }
+        let project = projects[session].text
         let destination = AgentsLogic.destination(for: session)
         guard session.reply != nil else {
             return Result(answer: String(localized: "\(name) isn't waiting for a reply right now, so nothing was sent. \(destination.answerPrompt)."))
         }
         guard send(request.message, session) else {
-            return Result(answer: String(localized: "\(name) in \(session.project) stopped waiting before I could send it. \(destination.answerPrompt)."))
+            return Result(answer: String(localized: "\(name) in \(project) stopped waiting before I could send it. \(destination.answerPrompt)."))
         }
         return Result(
-            answer: String(localized: "Sent to \(session.agent.name) in \(session.project): “\(request.message)”"),
+            answer: String(localized: "Sent to \(session.agent.name) in \(project): “\(request.message)”"),
             receipt: AssistantActionReceipt(
                 symbol: "paperplane",
                 title: request.message,
-                detail: String(localized: "Sent to \(session.agent.name) · \(session.project)"),
+                detail: String(localized: "Sent to \(session.agent.name) · \(project)"),
                 isAgentReply: true
             )
         )

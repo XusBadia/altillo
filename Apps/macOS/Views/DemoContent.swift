@@ -132,6 +132,24 @@ struct DemoContent {
             first.pendingRequest?.expiresAt = now.addingTimeInterval(-10)
             first.pendingRequest?.isExpired = true
         #if DEBUG
+        // `-demoAgents sameName|sameLongName` (DEBUG builds): two folders called the same, told apart by their parents.
+        case "sameName", "sameLongName":
+            let (shop, admin) = variant == "sameName"
+                ? ("shop/app", "admin/app")
+                : ("acme-storefront-production/customer-portal", "acme-storefront-staging/customer-portal")
+            return [
+                AgentSession(
+                    agent: .claude, sessionID: "demo-shop", cwd: "/Users/demo/Code/\(shop)", phase: .waitingPermission,
+                    startedAt: now.addingTimeInterval(-14 * 60), lastActivity: now.addingTimeInterval(-8),
+                    pendingRequest: AgentPermissionRequest(
+                        id: "demo-shop", toolName: "Bash", summary: "git push origin main", canAllowForSession: true,
+                        requestedAt: now.addingTimeInterval(-8), expiresAt: now.addingTimeInterval(112)),
+                    source: .hooks),
+                AgentSession(
+                    agent: .claude, sessionID: "demo-admin", cwd: "/Users/demo/Code/\(admin)", phase: .working,
+                    activity: "Editing UserTable.tsx", startedAt: now.addingTimeInterval(-6 * 60),
+                    lastActivity: now.addingTimeInterval(-3), source: .hooks),
+            ]
         // `-demoAgents reply|replyUrgent|replyClosed|serverReply|more` (DEBUG builds): the reply field held open by a
         // stop hook (with its countdown, and in its last 15 s), after a reply that didn't get through, OpenCode's
         // server reply (no deadline), and the phase 14 agents in the rows.
@@ -200,7 +218,7 @@ struct DemoContent {
 
     /// The peek of the "Peek: agent waiting" scenario, built exactly like a real one (`AgentAlerts`).
     var agentAlert: NotchAlert? {
-        waitingAgent.flatMap { AgentAlerts.alert(from: nil, to: $0, now: $0.lastActivity) }
+        waitingAgent.flatMap { AgentAlerts.alert(from: nil, to: $0, names: AgentProjectNames(agents), now: $0.lastActivity) }
     }
 }
 

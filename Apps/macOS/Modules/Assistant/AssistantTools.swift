@@ -509,8 +509,11 @@ enum AssistantAgents {
             return "No coding agent sessions right now. Altillo follows Claude Code and Codex on this Mac; when one works, asks for permission or finishes, it shows up in the notch."
         }
         var sessions = AgentsLogic.ordered(reading.sessions)
+        let projects = AgentProjectNames(reading.sessions)
         if let wanted = agent.map(AssistantHTML.fold)?.trimmingCharacters(in: .whitespaces), !wanted.isEmpty {
-            let matches = sessions.filter { session in
+            // "shop/app", as the notch shows it, is that one and not every "app".
+            let exact = sessions.filter { projects[$0].isQualified && AssistantHTML.fold(projects[$0].text) == wanted }
+            let matches = !exact.isEmpty ? exact : sessions.filter { session in
                 let names = [session.agent.name, session.agent.rawValue, session.project].map(AssistantHTML.fold)
                     .filter { !$0.isEmpty }
                 return names.contains { $0 == wanted || $0.contains(wanted) || wanted.contains($0) }
@@ -521,7 +524,7 @@ enum AssistantAgents {
             }
             sessions = matches
         }
-        var lines = sessions.map { describe($0, now: now) }
+        var lines = sessions.map { describe($0, project: projects[$0].text, now: now) }
         let waiting = sessions.count { $0.phase.needsUser }
         if waiting > 0 {
             lines.append("The user can answer from the Agents section of the notch or in the session's app or terminal.")
@@ -529,8 +532,8 @@ enum AssistantAgents {
         return lines.joined(separator: "\n")
     }
 
-    static func describe(_ session: AgentSession, now: Date) -> String {
-        var line = "- \(session.agent.name) in \(session.project): "
+    static func describe(_ session: AgentSession, project: String, now: Date) -> String {
+        var line = "- \(session.agent.name) in \(project): "
         switch session.phase {
         case .waitingPermission:
             if let request = session.pendingRequest {

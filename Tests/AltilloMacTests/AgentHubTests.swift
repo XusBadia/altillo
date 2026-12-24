@@ -74,6 +74,19 @@ struct AgentHubTests {
         #expect(hub.requestSignal?.project == "demo")
     }
 
+    @Test func aKnockTellsSameNamedFoldersApart() {
+        let hub = AgentHub(socketPath: Self.socketPath(), fileRoots: nil)
+        var titles: [String] = []
+        hub.postAlert = { titles.append($0.title) }
+        hub.receive(SessionFileSnapshot(agent: .codex, sessionID: "admin", cwd: "/w/admin/app", phase: .working,
+                                        lastActivity: .now))
+        hub.receive(SessionFileSnapshot(agent: .claude, sessionID: "shop", cwd: "/w/shop/app",
+                                        phase: .waitingPermission, lastActivity: .now))
+        #expect(titles == ["Knock, knock: Claude wants your OK in shop/app"])
+        #expect(hub.requestSignal?.project == "shop/app")
+        #expect(hub.sessions.allSatisfy { $0.project == "app" }, "only what's shown changes")
+    }
+
     @Test func hookEventsBuildASession() async throws {
         let path = Self.socketPath()
         let hub = makeHub(path)

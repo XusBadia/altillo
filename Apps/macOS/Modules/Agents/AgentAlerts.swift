@@ -12,32 +12,37 @@ enum AgentAlerts {
     /// A session first seen waiting only knocks if it started waiting within this long.
     static let freshness: TimeInterval = 2 * 60
 
-    /// `previous` is nil for a session seen for the first time.
-    static func alert(from previous: AgentSession?, to current: AgentSession, now: Date = .now) -> NotchAlert? {
+    /// `previous` is nil for a session seen for the first time. `names` says what to call its folder next to the
+    /// other sessions on screen.
+    static func alert(from previous: AgentSession?, to current: AgentSession, names: AgentProjectNames = .init([]),
+                      now: Date = .now) -> NotchAlert? {
+        let project = names[current]
         switch current.phase {
         case .waitingPermission:
             if let request = current.pendingRequest {
                 guard previous?.pendingRequest?.id != request.id, !request.isExpired else { return nil }
                 if previous == nil, now.timeIntervalSince(request.requestedAt) > freshness { return nil }
-                return permission(current, request: request)
+                return permission(current, project: project, request: request)
             }
             // Only the session file says it's blocked (no hook to tell what on).
             guard previous?.phase != .waitingPermission, isFresh(current, previous: previous, now: now) else { return nil }
-            return permission(current, request: nil)
+            return permission(current, project: project, request: nil)
         case .waitingAnswer:
             guard previous?.phase != .waitingAnswer, isFresh(current, previous: previous, now: now) else { return nil }
-            return AgentsLogic.isQuestion(current.lastMessage) ? question(current) : finished(current)
+            return AgentsLogic.isQuestion(current.lastMessage)
+                ? question(current, project: project)
+                : finished(current, project: project)
         case .idle:
             // A turn that ended without asking anything: done.
             guard previous?.phase == .working else { return nil }
-            return finished(current)
+            return finished(current, project: project)
         case .finished:
             // Only when it ends straight from working; after a question or a finished turn it has said it all.
             guard let previous, previous.phase == .working || previous.phase == .waitingPermission else { return nil }
-            return finished(current)
+            return finished(current, project: project)
         case .failed:
             guard previous?.phase != .failed, isFresh(current, previous: previous, now: now) else { return nil }
-            return failed(current)
+            return failed(current, project: project)
         case .working:
             return nil
         }
@@ -49,15 +54,15 @@ enum AgentAlerts {
 
     // MARK: Alerts
 
-    static func permission(_ session: AgentSession, request: AgentPermissionRequest?) -> NotchAlert {
+    static func permission(_ session: AgentSession, project: AgentProjectNames.Name,
+                           request: AgentPermissionRequest?) -> NotchAlert {
         let dangerous = request?.isDangerous ?? false
         let (verb, object) = request.map(phrase(for:)) ?? (nil, nil)
         let name = session.agent.name
-        let project = session.project
         let action: String = switch (verb, object) {
-        case let (verb?, object?): String(localized: "\(name) wants to \(verb) \(object) in \(project)")
-        case let (verb?, nil): String(localized: "\(name) wants to \(verb) something in \(project)")
-        default: String(localized: "\(name) wants your OK in \(project)")
+        case let (verb?, object?): String(localized: "\(name) wants to \(verb) \(object) in \(project.text)")
+        case let (verb?, nil): String(localized: "\(name) wants to \(verb) something in \(project.text)")
+        default: String(localized: "\(name) wants your OK in \(project.text)")
         }
         let title = dangerous
             ? String(localized: "Careful: \(action)")
@@ -76,45 +81,45 @@ enum AgentAlerts {
         )
     }
 
-    static func question(_ session: AgentSession) -> NotchAlert {
+    static func question(_ session: AgentSession, project: AgentProjectNames.Name) -> NotchAlert {
         let excerpt = AgentsLogic.excerpt(session.lastMessage)
         return NotchAlert(
             source: .agents,
             symbol: "questionmark.bubble.fill",
-            title: String(localized: "\(session.agent.name) is asking you something in \(session.project)"),
+            title: String(localized: "\(session.agent.name) is asking you something in \(project.text)"),
             detail: excerpt,
             isUrgent: true,
             module: .agents,
             duration: .seconds(6),
-            agent: AgentAlertContext(kind: .question, agent: session.agent, project: session.project,
+            agent: AgentAlertContext(kind: .question, agent: session.agent, project: project,
                                      excerpt: excerpt, sessionID: session.id)
         )
     }
 
-    static func finished(_ session: AgentSession) -> NotchAlert {
+    static func finished(_ session: AgentSession, project: AgentProjectNames.Name) -> NotchAlert {
         let excerpt = AgentsLogic.excerpt(session.lastMessage)
         return NotchAlert(
             source: .agents,
             symbol: "checkmark.seal.fill",
-            title: String(localized: "\(session.agent.name) finished in \(session.project)"),
+            title: String(localized: "\(session.agent.name) finished in \(project.text)"),
             detail: excerpt,
             module: .agents,
             duration: .seconds(5),
-            agent: AgentAlertContext(kind: .finished, agent: session.agent, project: session.project,
+            agent: AgentAlertContext(kind: .finished, agent: session.agent, project: project,
                                      excerpt: excerpt, sessionID: session.id)
         )
     }
 
-    static func failed(_ session: AgentSession) -> NotchAlert {
+    static func failed(_ session: AgentSession, project: AgentProjectNames.Name) -> NotchAlert {
         let excerpt = AgentsLogic.excerpt(session.lastMessage)
         return NotchAlert(
             source: .agents,
             symbol: "exclamationmark.triangle.fill",
-            title: String(localized: "\(session.agent.name) failed in \(session.project)"),
+            title: String(localized: "\(session.agent.name) failed in \(project.text)"),
             detail: excerpt,
             module: .agents,
             duration: .seconds(6),
-            agent: AgentAlertContext(kind: .failed, agent: session.agent, project: session.project,
+            agent: AgentAlertContext(kind: .failed, agent: session.agent, project: project,
                                      excerpt: excerpt, sessionID: session.id)
         )
     }

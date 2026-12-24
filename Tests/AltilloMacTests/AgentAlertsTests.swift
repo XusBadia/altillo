@@ -120,6 +120,20 @@ struct AgentAlertsTests {
         #expect(AgentAlerts.alert(from: blocked, to: blocked, now: now) == nil)
     }
 
+    @Test func sameNamedFoldersAreToldApartInTheKnock() throws {
+        let waiting = session(.waitingPermission, project: "shop/app", request: request())
+        var other = session(.working, project: "admin/app")
+        other.id = "claude:s2"
+        let names = AgentProjectNames([waiting, other])
+        let knock = try #require(AgentAlerts.alert(from: nil, to: waiting, names: names, now: now))
+        #expect(knock.title == "Knock, knock: Claude wants to run git push in shop/app")
+        #expect(knock.agent?.project.text == "shop/app" && knock.agent?.project.isQualified == true)
+        let done = AgentAlerts.alert(from: other, to: session(.finished, project: "admin/app"), names: names, now: now)
+        #expect(done?.title == "Claude finished in admin/app")
+        #expect(AgentAlerts.alert(from: nil, to: waiting, names: AgentProjectNames([waiting]), now: now)?.title
+            == "Knock, knock: Claude wants to run git push in app")
+    }
+
     @Test func theCommandsGist() {
         #expect(AgentAlerts.shortCommand("git push origin feat/notch-design") == "git push")
         #expect(AgentAlerts.shortCommand("cd /Users/me/Code/altillo && rm -rf build") == "rm -rf")

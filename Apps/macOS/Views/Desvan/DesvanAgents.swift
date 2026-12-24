@@ -43,10 +43,13 @@ struct DesvanAgentsView: View {
         let featured = AgentsLogic.featured(in: sessions, preferring: pickedID)
         let others = sessions.filter { $0.id != featured?.id }
         let actions = self.actions
+        let names = AgentProjectNames(sessions)
+        // Every row makes room at once, so their columns stay lined up.
+        let hasLongNames = others.contains { names[$0].isQualified }
         return ScrollView(.vertical) {
             VStack(spacing: 8) {
                 if let featured {
-                    DesvanAgentCard(session: featured, actions: actions, isCompact: isCompact)
+                    DesvanAgentCard(session: featured, project: names[featured], actions: actions, isCompact: isCompact)
                         .id(featured.id)
                         .transition(.asymmetric(
                             insertion: .opacity.combined(with: .offset(y: reduceMotion ? 0 : -6)),
@@ -54,7 +57,8 @@ struct DesvanAgentsView: View {
                         ))
                 }
                 ForEach(others) { session in
-                    DesvanAgentRow(session: session, actions: actions, isReview: isReview, isCompact: isCompact) {
+                    DesvanAgentRow(session: session, project: names[session], hasLongNames: hasLongNames, actions: actions,
+                                   isReview: isReview, isCompact: isCompact) {
                         withAnimation(Desvan.Motion.pick(Desvan.Motion.content, reduceMotion: reduceMotion)) {
                             pickedID = session.id
                         }
@@ -112,6 +116,7 @@ struct DesvanAgentActions {
 /// tomato and Allow has to be held for a second. A question: the start of what it asked, and Go to terminal.
 private struct DesvanAgentCard: View {
     let session: AgentSession
+    let project: AgentProjectNames.Name
     let actions: DesvanAgentActions
     var isCompact = false
 
@@ -213,8 +218,10 @@ private struct DesvanAgentCard: View {
     private func header(now: Date) -> some View {
         HStack(alignment: .center, spacing: 8) {
             ViewThatFits(in: .horizontal) {
-                sentence(long: true)
-                sentence(long: false)
+                sentence(long: true, project: project.text)
+                sentence(long: false, project: project.text)
+                // What tells two folders with the same name apart is never what gets cut.
+                if project.isQualified { sentence(long: false, project: project.compact) }
             }
             .layoutPriority(1)
             Spacer(minLength: 4)
@@ -236,18 +243,18 @@ private struct DesvanAgentCard: View {
         }
     }
 
-    private func sentence(long: Bool) -> some View {
-        let project = Text(session.project)
+    private func sentence(long: Bool, project shown: String) -> some View {
+        let name = Text(shown)
             .font(Desvan.Typeface.figure(13.5, weight: .medium).italic())
             .foregroundStyle(Desvan.Palette.paper)
         let ask = long ? AgentsLogic.ask(for: session) : session.agent.name
-        return Text("\(ask) in \(project)")
+        return Text("\(ask) in \(name)")
             .font(.system(size: 13.5))
             .foregroundStyle(Desvan.Palette.paperSecondary)
             .lineLimit(1)
             .truncationMode(.middle)
-            .help("\(ask) in \(session.project)")
-            .accessibilityLabel("\(ask) in \(session.project)")
+            .help("\(ask) in \(project.text)")
+            .accessibilityLabel("\(ask) in \(project.text)")
     }
 
     // MARK: Slip
@@ -489,7 +496,7 @@ private struct DesvanAgentCard: View {
     // MARK: Accessibility
 
     private func accessibilityLabel(now: Date) -> String {
-        var parts = [String(localized: "\(AgentsLogic.ask(for: session)) in \(session.project)")]
+        var parts = [String(localized: "\(AgentsLogic.ask(for: session)) in \(project.text)")]
         if let request {
             parts.append("\(request.toolName): \(request.summary)")
             if request.isDangerous { parts.append(String(localized: "Dangerous")) }
@@ -737,6 +744,9 @@ private struct DesvanHoldToAllow: View {
 
 private struct DesvanAgentRow: View {
     let session: AgentSession
+    let project: AgentProjectNames.Name
+    /// Some row's folder needs its parents to be told apart.
+    let hasLongNames: Bool
     let actions: DesvanAgentActions
     let isReview: Bool
     var isCompact = false
@@ -753,16 +763,31 @@ private struct DesvanAgentRow: View {
     private var isOver: Bool { session.phase == .finished || session.phase == .failed }
     private var destination: AgentDestination { AgentsLogic.destination(for: session) }
 
+    private var projectName: some View {
+        Group {
+            if project.isQualified {
+                ViewThatFits(in: .horizontal) {
+                    Text(project.text)
+                    Text(project.compact).minimumScaleFactor(0.8)
+                }
+            } else {
+                Text(project.text)
+            }
+        }
+        .font(.system(size: 13, weight: .semibold))
+        .foregroundStyle(Desvan.Palette.paper)
+        .lineLimit(1)
+        .truncationMode(.middle)
+        .frame(maxWidth: hasLongNames ? (isCompact ? 130 : 170) : (isCompact ? 92 : 150), alignment: .leading)
+        // The activity gives way before the name of a folder that could be mistaken for another.
+        .layoutPriority(hasLongNames ? 1 : 0)
+    }
+
     var body: some View {
         TimelineView(.periodic(from: .now, by: 30)) { context in
             HStack(spacing: 10) {
                 AgentGlyph(agent: session.agent, size: 22)
-                Text(session.project)
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(Desvan.Palette.paper)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-                    .frame(maxWidth: isCompact ? 92 : 150, alignment: .leading)
+                projectName
                 if session.source == .sessionFile {
                     Image(systemName: "doc.text.magnifyingglass")
                         .font(.system(size: 11, weight: .medium))
@@ -795,7 +820,7 @@ private struct DesvanAgentRow: View {
             .desvanCard(radius: 12, fill: isHovering ? Desvan.Palette.woodRaised : Desvan.Palette.wood)
             .contentShape(Rectangle())
             .onHover { hovering in withAnimation(Desvan.Motion.hover) { isHovering = hovering } }
-            .help("\(session.agent.name) in \(session.project): \(activity)")
+            .help("\(session.agent.name) in \(project.text): \(activity)")
             .accessibilityElement(children: .combine)
             .accessibilityLabel(accessibilityLabel(now: context.date))
             .accessibilityActions {
@@ -906,7 +931,7 @@ private struct DesvanAgentRow: View {
 
     private func accessibilityLabel(now: Date) -> String {
         [
-            String(localized: "\(session.agent.name) in \(session.project)"),
+            String(localized: "\(session.agent.name) in \(project.text)"),
             session.phase.title,
             activity,
             NotchFormat.ago(session.lastActivity, now: now),
@@ -1044,7 +1069,19 @@ struct DesvanAgentAlertLine: View {
         HStack(spacing: 5) {
             if let context = alert.agent {
                 if showsAgent { AgentGlyph(agent: context.agent, size: 14) }
-                line(context)
+                if context.project.isQualified {
+                    // The peek is narrow: the greeting goes first (the hand already knocks), then the parents shared
+                    // with the other folder, then the sentence. Never what tells the two folders apart.
+                    ViewThatFits(in: .horizontal) {
+                        line(context, project: context.project.text)
+                        line(context, project: context.project.text, greets: false)
+                        line(context, project: context.project.compact, greets: false)
+                        shortLine(context)
+                    }
+                    .layoutPriority(1)
+                } else {
+                    words(context, project: context.project.text, greets: true)
+                }
             } else {
                 Text(alert.title).font(Self.sentence)
             }
@@ -1057,16 +1094,42 @@ struct DesvanAgentAlertLine: View {
         .accessibilityAddTraits(.updatesFrequently)
     }
 
+    /// The tightest fit: "[git push] in …production/app", the command giving way before the folder.
+    private func shortLine(_ context: AgentAlertContext) -> some View {
+        HStack(spacing: 5) {
+            if case let .permission(dangerous) = context.kind, let object = context.object {
+                if dangerous { greeting(dangerous: true) }
+                slip(object, dangerous: dangerous, shrinks: true)
+            } else {
+                Text(verbatim: context.agent.name).font(Self.sentence).foregroundStyle(Desvan.Palette.paper)
+            }
+            Text("in \(Text(context.project.compact).font(Self.datum.italic()))")
+                .font(Self.sentence)
+                .foregroundStyle(Desvan.Palette.paper)
+                .minimumScaleFactor(0.8)
+                .layoutPriority(1)
+        }
+    }
+
+    private func greeting(dangerous: Bool) -> some View {
+        Text(dangerous ? "Careful:" : "Knock, knock:")
+            .font(.system(size: 12.5, weight: .semibold))
+            .foregroundStyle(dangerous ? Desvan.Palette.critical : Desvan.Palette.bulb)
+            .fixedSize()
+    }
+
+    private func line(_ context: AgentAlertContext, project: String, greets: Bool = true) -> some View {
+        HStack(spacing: 5) { words(context, project: project, greets: greets) }
+    }
+
+    /// `greets: false` leaves out "Knock, knock:" ("Careful:" always stays).
     @ViewBuilder
-    private func line(_ context: AgentAlertContext) -> some View {
+    private func words(_ context: AgentAlertContext, project shown: String, greets: Bool) -> some View {
         let name = context.agent.name
-        let project = Text(context.project).font(Self.datum.italic())
+        let project = Text(shown).font(Self.datum.italic())
         switch context.kind {
         case let .permission(dangerous):
-            Text(dangerous ? "Careful:" : "Knock, knock:")
-                .font(.system(size: 12.5, weight: .semibold))
-                .foregroundStyle(dangerous ? Desvan.Palette.critical : Desvan.Palette.bulb)
-                .fixedSize()
+            if greets || dangerous { greeting(dangerous: dangerous) }
             if let verb = context.verb, let object = context.object {
                 Text("\(name) wants to \(verb)")
                     .font(Self.sentence)
@@ -1108,14 +1171,16 @@ struct DesvanAgentAlertLine: View {
             Text(verbatim: "· \(excerpt)")
                 .font(Self.sentence)
                 .foregroundStyle(Desvan.Palette.paperSecondary)
+                // With a qualified folder the line is chosen by what fits, and the excerpt only takes what's left.
+                .frame(idealWidth: context.project.isQualified ? 0 : nil, alignment: .leading)
         }
     }
 
-    private func slip(_ text: String, dangerous: Bool) -> some View {
+    private func slip(_ text: String, dangerous: Bool, shrinks: Bool = false) -> some View {
         Text(verbatim: text)
             .font(.system(size: 11.5, weight: .medium, design: .monospaced))
             .foregroundStyle(Desvan.Palette.paper)
-            .fixedSize()
+            .fixedSize(horizontal: !shrinks, vertical: true)
             .padding(.horizontal, 6)
             .frame(height: 19)
             .background(RoundedRectangle(cornerRadius: 5, style: .continuous).fill(Desvan.Palette.woodRaised))

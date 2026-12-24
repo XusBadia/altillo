@@ -872,7 +872,8 @@ final class AgentHub {
     }
 
     private func alert(from previous: AgentSession?, to current: AgentSession) {
-        if let alert = AgentAlerts.alert(from: previous, to: current) { postAlert(alert) }
+        let names = AgentProjectNames(byID.values)
+        if let alert = AgentAlerts.alert(from: previous, to: current, names: names) { postAlert(alert) }
     }
 
     private func publish() {

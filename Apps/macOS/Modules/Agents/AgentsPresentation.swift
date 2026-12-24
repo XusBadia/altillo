@@ -110,7 +110,8 @@ enum AgentsLogic {
     /// The contextual ear's agent: the first one waiting for the user.
     static func requestSignal(in sessions: [AgentSession]) -> AgentRequestSignal? {
         guard let session = featured(in: sessions) else { return nil }
-        return AgentRequestSignal(agentName: session.agent.name, project: session.project.isEmpty ? nil : session.project)
+        let project = AgentProjectNames(sessions)[session].text
+        return AgentRequestSignal(agentName: session.agent.name, project: project.isEmpty ? nil : project)
     }
 
     /// The card's opening line: "Claude wants to run a command", "Codex is asking you something".
